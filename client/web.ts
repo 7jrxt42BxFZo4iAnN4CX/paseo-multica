@@ -15,6 +15,130 @@ type WebGlobals = {
 };
 type DomNode = { getBoundingClientRect(): { bottom: number } };
 
+export interface PickedFile {
+  name: string;
+  mimeType: string;
+  size: number;
+  base64: string;
+}
+
+export type PickFileRejectionReason = "too_large" | "too_many" | "read_failed";
+
+export interface PickFilesResult {
+  supported: boolean;
+  files: PickedFile[];
+  rejected: { name: string; reason: PickFileRejectionReason }[];
+}
+
+const MAX_UPLOAD_FILES = 5;
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+
+type WebFile = {
+  name: string;
+  type?: string;
+  size: number;
+};
+
+type WebFileList = ArrayLike<WebFile> & Iterable<WebFile>;
+
+type WebInput = {
+  type: string;
+  multiple: boolean;
+  accept: string;
+  style: Record<string, string>;
+  files: WebFileList | null;
+  onchange: (() => void) | null;
+  oncancel: (() => void) | null;
+  click(): void;
+  remove(): void;
+};
+
+type WebDocument = {
+  createElement(tag: "input"): WebInput;
+  body: { appendChild(node: unknown): void };
+};
+
+type WebFileReader = {
+  result: string | ArrayBuffer | null;
+  onload: (() => void) | null;
+  onerror: (() => void) | null;
+  readAsDataURL(file: WebFile): void;
+};
+
+export function isFilePickerSupported(): boolean {
+  const web = globalThis as { document?: unknown };
+  return Platform.OS === "web" && Boolean(web.document);
+}
+
+async function readAsBase64(file: WebFile): Promise<string | null> {
+  const Reader = (globalThis as unknown as { FileReader?: new () => WebFileReader }).FileReader;
+  if (!Reader) return null;
+  return new Promise((resolve) => {
+    const reader = new Reader();
+    reader.onload = () => {
+      const result = typeof reader.result === "string" ? reader.result : "";
+      const comma = result.indexOf(",");
+      resolve(comma >= 0 ? result.slice(comma + 1) : null);
+    };
+    reader.onerror = () => resolve(null);
+    reader.readAsDataURL(file);
+  });
+}
+
+export async function pickFilesForUpload(): Promise<PickFilesResult> {
+  if (!isFilePickerSupported()) return { supported: false, files: [], rejected: [] };
+  const doc = (globalThis as { document?: WebDocument }).document;
+  if (!doc) return { supported: false, files: [], rejected: [] };
+
+  return new Promise((resolve) => {
+    const input = doc.createElement("input");
+    input.type = "file";
+    input.multiple = true;
+    input.accept = "";
+    input.style.position = "fixed";
+    input.style.left = "-10000px";
+    input.style.top = "0";
+    input.style.opacity = "0";
+
+    const finish = (selected: WebFile[]) => {
+      input.remove();
+      void (async () => {
+        const files: PickedFile[] = [];
+        const rejected: PickFilesResult["rejected"] = [];
+        for (const file of selected.slice(0, MAX_UPLOAD_FILES)) {
+          if (file.size > MAX_UPLOAD_BYTES) {
+            rejected.push({ name: file.name, reason: "too_large" });
+            continue;
+          }
+          const base64 = await readAsBase64(file);
+          if (!base64) {
+            rejected.push({ name: file.name, reason: "read_failed" });
+            continue;
+          }
+          files.push({
+            name: file.name,
+            mimeType: file.type || "application/octet-stream",
+            size: file.size,
+            base64,
+          });
+        }
+        for (const file of selected.slice(MAX_UPLOAD_FILES)) {
+          rejected.push({ name: file.name, reason: "too_many" });
+        }
+        resolve({ supported: true, files, rejected });
+      })();
+    };
+
+    input.onchange = () => finish(input.files ? Array.from(input.files) : []);
+    input.oncancel = () => {
+      input.remove();
+      resolve({ supported: true, files: [], rejected: [] });
+    };
+    doc.body.appendChild(input);
+    input.click();
+  });
+}
+
 /**
  * 触屏 web（iPad Safari 等）的键盘遮挡测量：键盘只收缩 visualViewport，布局视口不变，
  * 所以贴在布局视口底部的输入框会被盖住，这里用可视底边实测被遮了多少。

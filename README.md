@@ -14,6 +14,9 @@ cloud (`https://api.multica.ai`) and any self-hosted Multica server.
 - **Issues** — six-column kanban with per-column pagination and server-side column
   totals, plus a 36px list view; search, project filter and saved views (all / mine /
   active / done / closed).
+- **Create with agent** — the New task dialog defaults to agent mode: pick an agent or
+  squad, describe the work, set project / priority / due date, attach files on
+  desktop/web, switch to manual, and keep the dialog open for another task.
 - **Issue detail** — breadcrumb + centered thread + collapsible attribute panel; status,
   priority, assignee, project and label edits; parent/children blocks; threaded comments
   with per-comment reply bands, `@` agent mentions and resolve toggles; per-comment
@@ -48,6 +51,9 @@ cloud (`https://api.multica.ai`) and any self-hosted Multica server.
 
 - Browse the kanban, open an issue, reply with `@<agent-name>` to dispatch work, and watch
   the live response row and run log update.
+- Use **New task → Create with agent** to hand a prompt to an agent or squad. The plugin
+  uploads desktop/web attachments to the configured Multica server before creating the
+  issue, and reports the work in the inbox when the agent finishes.
 - Debug any backend endpoint in **Settings → API debugging**: pick a route, edit path /
   query / body JSON (for example `{"limit": 1}`), send, and inspect status, duration and
   the response JSON.

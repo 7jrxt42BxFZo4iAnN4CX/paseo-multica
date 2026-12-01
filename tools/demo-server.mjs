@@ -57,6 +57,24 @@ const server = http.createServer((req, res) => {
     }
     return send({});
   }
+  if (req.method === "POST" && url.pathname === "/api/upload-file") {
+    req.resume();
+    req.on("end", () =>
+      send({
+        id: `att-demo-${Date.now()}`,
+        filename: "demo-attachment.txt",
+        url: "https://example.com/demo-attachment.txt",
+        download_url: "https://example.com/demo-attachment.txt",
+        markdown_url: "[demo-attachment.txt](https://example.com/demo-attachment.txt)",
+      }),
+    );
+    return;
+  }
+  if (req.method === "POST" && url.pathname === "/api/issues/quick-create") {
+    req.resume();
+    req.on("end", () => send({ ok: true, task_id: `task-demo-quick-${Date.now()}` }));
+    return;
+  }
   if (url.pathname.startsWith("/api/inbox/") && req.method === "POST") {
     const id = url.pathname.split("/")[3];
     const item = inbox.find((i) => i.id === id);

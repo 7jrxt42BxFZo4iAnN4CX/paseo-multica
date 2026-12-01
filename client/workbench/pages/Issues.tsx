@@ -2,13 +2,14 @@ import { t } from "../i18n";
 import { Icon, Modal } from "@getpaseo/plugin/client/ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { Avatar, Btn, Empty, ErrorNote, Field, LoadingRow, LoadMore, nearBottom, useUi, type Ui , Select } from "../bits";
+import { Avatar, Btn, Empty, ErrorNote, LoadingRow, LoadMore, nearBottom, useUi, type Ui } from "../bits";
 import { asList, asRecord, num, str, usePagedQuery, useQuery } from "../api";
 import { useWorkbench } from "../context";
-import { issueCategory, issueStatusEntry, priorityMeta, relTime, statusLabel, type Agent, type Issue, type IssueStatusEntry, type Project } from "../model";
+import { issueCategory, issueStatusEntry, priorityMeta, relTime, type Agent, type Issue, type IssueStatusEntry, type Project } from "../model";
 import { IssueRow } from "../parts";
 import { WORK_VIEWS } from "../Nav";
 import { useWorkingAgents, type WorkingAgent } from "../Execution";
+import { CreateIssueModal } from "../IssueCreate";
 
 // 服务端 status_category 只有 unstarted/started/done/closed 四个粗桶（backlog/todo 等同 unstarted），
 // 列按细 category 客户端切分，避免跨列重复与列内主/次查询重叠。
@@ -71,6 +72,13 @@ export function IssuesPage() {
   const [createOpen, setCreateOpen] = useState(params.create === "1");
   const [createStatus, setCreateStatus] = useState<string | undefined>();
   const [filterOpen, setFilterOpen] = useState(false);
+
+  useEffect(() => {
+    if (params.create === "1") {
+      setCreateStatus(undefined);
+      setCreateOpen(true);
+    }
+  }, [params.create]);
 
   useEffect(() => {
     const timer = setTimeout(() => setSearch(query.trim()), 300);
@@ -184,6 +192,14 @@ export function IssuesPage() {
   const openCreate = (status?: string) => {
     setCreateStatus(status);
     setCreateOpen(true);
+  };
+
+  const closeCreate = () => {
+    setCreateOpen(false);
+    if (params.create) {
+      const { create: _create, ...rest } = params;
+      navigate("issues", rest);
+    }
   };
 
   return (
@@ -449,13 +465,17 @@ export function IssuesPage() {
         open={createOpen}
         projectId={projectId}
         initialStatus={createStatus}
-        onClose={() => setCreateOpen(false)}
+        onClose={closeCreate}
         onCreated={(issue) => {
           setCreateOpen(false);
           invalidate();
-          if (issue?.id) navigate("issue", { id: issue.id });
+          if (issue?.id) {
+            navigate("issue", { id: issue.id });
+          } else if (params.create) {
+            const { create: _create, ...rest } = params;
+            navigate("issues", rest);
+          }
         }}
-        toast={toast}
       />
     </View>
   );
@@ -538,155 +558,6 @@ function IssueCard({
         <Text style={ui.s.tiny}>{relTime(issue.updated_at)}</Text>
       </View>
     </Pressable>
-  );
-}
-
-function CreateIssueModal({
-  open,
-  projectId,
-  initialStatus,
-  onClose,
-  onCreated,
-  toast,
-}: {
-  open: boolean;
-  projectId?: string | null;
-  initialStatus?: string;
-  onClose(): void;
-  onCreated(issue: Issue | null): void;
-  toast: ReturnType<typeof useWorkbench>["toast"];
-}) {
-  const { theme, compact, api, statuses, workspaceId } = useWorkbench();
-  const ui = useUi(theme, compact);
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [priority, setPriority] = useState("none");
-  const [status, setStatus] = useState("");
-  const [project, setProject] = useState<string | null>(null);
-  const [assignee, setAssignee] = useState("");
-  const [busy, setBusy] = useState(false);
-  const projectsQ = useQuery(api, "/api/projects", { query: { limit: 50 }, select: (data) => asList<Project>(data, "projects") }, "issue-create-projects");
-  const agentsQ = useQuery(api, "/api/agents", { query: { limit: 50 }, select: (data) => asList<Agent>(data, "agents") }, "issue-create-agents");
-  const membersQ = useQuery(
-    api,
-    workspaceId ? `/api/workspaces/${workspaceId}/members` : null,
-    { select: (data) => asList<Record<string, unknown>>(data, "members") },
-    "issue-create-members",
-  );
-
-  useEffect(() => {
-    if (!open) return;
-    setTitle("");
-    setDescription("");
-    setPriority("none");
-    setStatus(initialStatus ?? statuses[0]?.key ?? "todo");
-    setProject(projectId ?? null);
-    setAssignee("");
-  }, [open, statuses, initialStatus, projectId]);
-
-  const submit = async () => {
-    if (!title.trim()) {
-      toast.error(t("Issues.35"));
-      return;
-    }
-    setBusy(true);
-    const body: Record<string, unknown> = { title: title.trim(), priority };
-    if (description.trim()) body.description = description.trim();
-    if (status) body.status = status;
-    if (project) body.project_id = project;
-    else if (projectId) body.project_id = projectId;
-    if (assignee) {
-      const [kind, id] = assignee.split(":");
-      body.assignee_type = kind;
-      body.assignee_id = id;
-    }
-    const result = await api({ method: "POST", path: "/api/issues", body });
-    setBusy(false);
-    if (result.ok) {
-      toast.show(t("Issues.36"), { variant: "success" });
-      const created = result.data && typeof result.data === "object" ? (result.data as Issue) : null;
-      onCreated(created);
-    } else {
-      toast.error(result.error ?? t("SettingsSections.18"));
-    }
-  };
-
-  return (
-    <Modal
-      title={t("Issues.27")}
-      icon={<Icon name="Plus" size={16} color={ui.c.muted} />}
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) onClose();
-      }}
-    >
-      <Modal.Content>
-        <View style={{ gap: 12 }}>
-          <Field ui={ui} label={t("IssueDetail.110")} value={title} onChangeText={setTitle} placeholder={t("IssueDetail.111")} autoFocus />
-          <Field
-            ui={ui}
-            label={t("AgentDetail.97")}
-            value={description}
-            onChangeText={setDescription}
-            placeholder={t("IssueDetail.113")}
-            multiline
-          />
-          <View style={{ gap: 6 }}>
-            <Text style={ui.s.label}>{t("IssueDetail.65")}</Text>
-            <Select
-              ui={ui}
-              value={status}
-              onChange={setStatus}
-              options={(statuses.length > 0 ? statuses : [{ key: "todo", name: t("Issues.7"), color: "#8b8b93", id: "todo", category: "unstarted" }]).map((entry) => ({ value: entry.key, label: statusLabel(entry), color: entry.color }))}
-            />
-          </View>
-          <View style={{ gap: 6 }}>
-            <Text style={ui.s.label}>{t("IssueDetail.66")}</Text>
-            <Select
-              ui={ui}
-              value={priority}
-              onChange={setPriority}
-              searchable={false}
-              options={[
-                { value: "none", label: t("model.20") },
-                { value: "low", label: t("model.19") },
-                { value: "medium", label: t("model.18") },
-                { value: "high", label: t("model.17") },
-                { value: "urgent", label: t("model.16") },
-              ]}
-            />
-          </View>
-          <View style={{ gap: 6 }}>
-            <Text style={ui.s.label}>{t("Nav.3")}</Text>
-            <Select
-              ui={ui}
-              value={project ?? ""}
-              placeholder={t("IssueDetail.71")}
-              onChange={(next) => setProject(next || null)}
-              options={[{ value: "", label: t("IssueDetail.71"), icon: "FolderKanban" }, ...(projectsQ.data ?? []).map((p) => ({ value: p.id, label: p.title, icon: "FolderKanban" }))]}
-            />
-          </View>
-          <View style={{ gap: 6 }}>
-            <Text style={ui.s.label}>{t("IssueDetail.68")}</Text>
-            <Select
-              ui={ui}
-              value={assignee}
-              placeholder={t("IssueDetail.69")}
-              onChange={setAssignee}
-              options={[
-                { value: "", label: t("IssueDetail.69"), icon: "UserMinus" },
-                ...(agentsQ.data ?? []).map((a) => ({ value: `agent:${a.id}`, label: a.name, icon: "Bot" })),
-                ...(membersQ.data ?? []).map((m) => ({ value: `member:${String(m.user_id ?? m.id)}`, label: String(m.name ?? m.email ?? ""), icon: "User" })),
-              ]}
-            />
-          </View>
-          <View style={[ui.s.row, { justifyContent: "flex-end", gap: 8, paddingTop: 4 }]}>
-            <Btn ui={ui} label={t("AgentDetail.40")} onPress={onClose} />
-            <Btn ui={ui} label={t("Automation.33")} icon="Check" tone="primary" busy={busy} onPress={() => void submit()} />
-          </View>
-        </View>
-      </Modal.Content>
-    </Modal>
   );
 }
 

@@ -1,4 +1,5 @@
-import type { ApiRequestOutput } from "../shared/contracts";
+import { File } from "node:buffer";
+import type { ApiRequestOutput, RemoteAttachment } from "../shared/contracts";
 import { OFFICIAL_BASE_URL } from "../shared/contracts";
 import { findRoute, isBlockedRoute, isInternalRoute, routeMatches } from "../shared/routes";
 import type { ResolvedServer } from "./store";
@@ -148,6 +149,99 @@ export async function requestMultica(
         ? "err.unreachable"
         : message;
     return { ok: false, status: 0, error: friendly, code: "network_error", durationMs: Date.now() - started };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export interface UploadFileResult {
+  ok: boolean;
+  status: number;
+  attachment?: RemoteAttachment;
+  error?: string;
+  code?: string;
+}
+
+export async function uploadMulticaFile(options: {
+  server: ResolvedServer;
+  file: { filename: string; contentType: string; bytes: Uint8Array };
+  workspaceId?: string | null;
+  timeoutMs?: number;
+}): Promise<UploadFileResult> {
+  const { server, file } = options;
+  if (!routeMatches("POST", "/api/upload-file")) {
+    return { ok: false, status: 0, error: "err.route_not_found POST /api/upload-file", code: "unknown_route" };
+  }
+  if (!server.token) {
+    return { ok: false, status: 0, error: "err.no_token", code: "no_token" };
+  }
+
+  const form = new FormData();
+  const contentType = file.contentType || "application/octet-stream";
+  form.append("file", new File([new Uint8Array(file.bytes)], file.filename, { type: contentType }));
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? 60_000);
+  try {
+    const response = await fetch(buildUrl(server, "/api/upload-file"), {
+      method: "POST",
+      headers: authHeaders(server, options.workspaceId ?? server.workspaceId),
+      body: form,
+      signal: controller.signal,
+    });
+    const text = await response.text();
+    let data: unknown = null;
+    if (text) {
+      try {
+        data = JSON.parse(text);
+      } catch {
+        data = text;
+      }
+    }
+
+    if (!response.ok) {
+      const payload = (data && typeof data === "object" ? data : {}) as {
+        error?: unknown;
+        code?: unknown;
+        message?: unknown;
+      };
+      const error =
+        typeof payload.error === "string"
+          ? payload.error
+          : typeof payload.message === "string"
+            ? payload.message
+            : typeof data === "string" && data.trim()
+              ? data.trim().slice(0, 300)
+              : `err.http_status ${response.status}`;
+      return {
+        ok: false,
+        status: response.status,
+        error,
+        code: typeof payload.code === "string" ? payload.code : undefined,
+      };
+    }
+
+    const raw = data && typeof data === "object" ? (data as Record<string, unknown>) : {};
+    const pick = (key: string) => (typeof raw[key] === "string" ? (raw[key] as string) : null);
+    const attachment: RemoteAttachment = {
+      id: pick("id") ?? "",
+      filename: pick("filename") ?? file.filename,
+      url: pick("url"),
+      downloadUrl: pick("download_url") ?? pick("attachment_download_url"),
+      markdownUrl: pick("markdown_url"),
+    };
+    if (!attachment.id) {
+      return { ok: false, status: response.status, error: "err.attachment_invalid", code: "attachment_invalid" };
+    }
+    return { ok: true, status: response.status, attachment };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    const friendly = /timeout|aborted/i.test(message)
+      ? "err.timeout"
+      : /fetch failed|ENOTFOUND|ECONNREFUSED|EAI_AGAIN/i.test(message)
+        ? "err.unreachable"
+        : message;
+    return { ok: false, status: 0, error: friendly, code: "network_error" };
   } finally {
     clearTimeout(timer);
   }

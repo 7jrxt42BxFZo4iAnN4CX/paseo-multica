@@ -48,6 +48,10 @@ its own key, workspace and internal-route preference.
   activity groups. A comment that dispatches an agent shows a live "agent is responding"
   row with step text, a seconds timer, a run-log shortcut and a confirmed stop action;
   when the run finishes it becomes a comment with a link to its run log.
+- **Create with agent** — the New task dialog defaults to agent mode: pick an agent or
+  squad, write a prompt, choose project / priority / due date, attach files on
+  desktop/web, switch to manual, and keep creating. The agent creates the issue on the
+  Multica server; the inbox reports when the work finishes.
 - **Execution logs** — a right-panel summary (cost, tokens, agent work time), a run
   history modal with per-agent bars and a day-grouped table, and a searchable per-run
   step log with offsets, durations, commands and outputs.
@@ -97,6 +101,9 @@ its own key, workspace and internal-route preference.
 - Issue content, comments, chat messages and agent instructions you write are sent to the
   configured Multica server, which dispatches them to its own agent runtimes. This plugin
   sends nothing to any other third party.
+- Files selected in the create dialog are read only by the desktop/web client, sent to
+  the Paseo daemon as base64, and uploaded to the configured Multica server's
+  `/api/upload-file`; the plugin sends them nowhere else and does not log their contents.
 - `/api/internal` and `/api/daemon` routes stay hidden until you explicitly enable them
   in settings. Requests sent from the API explorer are real and carry your token's
   permissions.
@@ -111,3 +118,6 @@ its own key, workspace and internal-route preference.
   parameters; they load in one request.
 - The plugin manages one workspace per connection at a time; switching workspaces or
   servers is done in settings.
+- Attachments in the create dialog are available on desktop/web only; the native
+  iOS/Android client hides the picker because the plugin SDK has no native document
+  picker.

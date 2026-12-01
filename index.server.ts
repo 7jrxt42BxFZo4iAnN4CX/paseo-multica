@@ -1,6 +1,7 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import {
   apiRequestRpc,
+  attachmentUploadRpc,
   bootstrapRpc,
   connectionsActivateRpc,
   connectionsListRpc,
@@ -27,6 +28,7 @@ export default function contribute(server: PluginServerContext) {
   server.handle(preferencesSaveRpc, handlers.preferences);
   server.handle(bootstrapRpc, handlers.bootstrap);
   server.handle(apiRequestRpc, handlers.request);
+  server.handle(attachmentUploadRpc, handlers.uploadAttachment);
   server.handle(inboxBadgeRpc, handlers.inboxBadge);
   server.handle(issueInsightsRpc, handlers.issueInsights);
   server.handle(taskLogRpc, handlers.taskLog);

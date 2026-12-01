@@ -93,6 +93,8 @@ const SERVER_ERR: Record<string, string> = {
   connect_failed: "ServerErr.15",
   inbox_read: "ServerErr.16",
   steps_read: "ServerErr.17",
+  attachment_too_large: "ServerErr.18",
+  attachment_invalid: "ServerErr.19",
 };
 
 export function localizeError(message: string | null | undefined): string | null {

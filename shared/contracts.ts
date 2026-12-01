@@ -90,6 +90,33 @@ export const apiRequestOutput = z.object({
 });
 export type ApiRequestOutput = z.infer<typeof apiRequestOutput>;
 
+export const remoteAttachmentSchema = z.object({
+  id: z.string(),
+  filename: z.string(),
+  url: z.string().nullable().optional(),
+  downloadUrl: z.string().nullable().optional(),
+  markdownUrl: z.string().nullable().optional(),
+});
+export type RemoteAttachment = z.infer<typeof remoteAttachmentSchema>;
+
+export const attachmentUploadRpc = defineRpc({
+  name: "multica.upload_attachment",
+  input: z.object({
+    filename: z.string().min(1).max(255),
+    contentType: z.string().min(1).max(200),
+    dataBase64: z.string().min(1).max(14_000_000),
+    serverId: z.string().optional(),
+    workspaceId: z.string().nullable().optional(),
+  }),
+  output: z.object({
+    ok: z.boolean(),
+    status: z.number(),
+    attachment: remoteAttachmentSchema.nullable().optional(),
+    error: z.string().optional(),
+    code: z.string().optional(),
+  }),
+});
+
 export const connectionsListRpc = defineRpc({
   name: "connections.list",
   input: z.object({}),

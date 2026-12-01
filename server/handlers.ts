@@ -1,6 +1,8 @@
+import { Buffer } from "node:buffer";
 import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 import {
   apiRequestRpc,
+  attachmentUploadRpc,
   bootstrapRpc,
   connectionTestOutput,
   connectionsActivateRpc,
@@ -14,7 +16,7 @@ import {
   workspaceSelectRpc,
   taskLogRpc,
 } from "../shared/contracts";
-import { normalizeBaseUrl, probeConnection, requestMultica } from "./multica";
+import { normalizeBaseUrl, probeConnection, requestMultica, uploadMulticaFile } from "./multica";
 import {
   activateConnection,
   readConnections,
@@ -137,6 +139,26 @@ export function createHandlers() {
       body: input.body,
       workspaceId,
       allowInternal: server.allowInternal,
+    });
+  };
+
+  const uploadAttachment = async (
+    input: RpcInput<typeof attachmentUploadRpc>,
+  ): Promise<RpcOutput<typeof attachmentUploadRpc>> => {
+    const server = await resolveServer(input.serverId);
+    const filename = input.filename.split(/[\\/]/).pop()?.trim().slice(0, 255) || "attachment";
+    const contentType = input.contentType.trim() || "application/octet-stream";
+    const bytes = Buffer.from(input.dataBase64, "base64");
+    if (bytes.byteLength === 0) {
+      return { ok: false, status: 0, error: "err.attachment_invalid", code: "attachment_invalid" };
+    }
+    if (bytes.byteLength > 10 * 1024 * 1024) {
+      return { ok: false, status: 0, error: "err.attachment_too_large", code: "attachment_too_large" };
+    }
+    return uploadMulticaFile({
+      server,
+      file: { filename, contentType: contentType.slice(0, 200), bytes },
+      workspaceId: input.workspaceId === undefined ? server.workspaceId : input.workspaceId,
     });
   };
 
@@ -268,6 +290,7 @@ export function createHandlers() {
     test,
     bootstrap,
     request,
+    uploadAttachment,
     selectWorkspace: selectWorkspaceHandler,
     preferences,
     inboxBadge,
