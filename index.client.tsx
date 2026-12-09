@@ -24,6 +24,7 @@ const PAGE_KEYS: PageKey[] = [
   "overview",
   "issues",
   "issue",
+  "docs",
   "projects",
   "inbox",
   "labels",
@@ -220,6 +221,16 @@ export default function contribute(client: PluginClientContext) {
       context: "global",
       onSelect({ openScreen }) {
         openScreen({ screenId: SCREEN_ID, params: { page: "chat" } });
+      },
+    }),
+    client.addCommandCenterItem({
+      id: "multica-docs",
+      title: messages.message("index.client.docs"),
+      icon: "BookOpen",
+      keywords: ["multica", "docs", "knowledge", resources.en.Docs["1"], resources["zh-CN"].Docs["1"], "文档", "知识库"],
+      context: "global",
+      onSelect({ openScreen }) {
+        openScreen({ screenId: SCREEN_ID, params: { page: "docs" } });
       },
     }),
     client.addCommandCenterItem({

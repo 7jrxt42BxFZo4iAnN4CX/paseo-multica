@@ -12,6 +12,7 @@ import { InboxPage } from "./pages/Inbox";
 import { IssueDetailPage } from "./pages/IssueDetail";
 import { IssuesPage } from "./pages/Issues";
 import { LabelsPage } from "./pages/Labels";
+import { DocsPage } from "./pages/Docs";
 import { OverviewPage } from "./pages/Overview";
 import { ProjectsPage } from "./pages/Projects";
 import { SettingsPage } from "./pages/Settings";
@@ -51,6 +52,8 @@ export function Shell() {
           <IssuesPage />
         ) : page === "issue" ? (
           <IssueDetailPage issueId={params.id ?? ""} />
+        ) : page === "docs" ? (
+          <DocsPage docId={params.id} folderId={params.folderId} edit={params.edit} />
         ) : page === "projects" ? (
           <ProjectsPage />
         ) : page === "inbox" ? (

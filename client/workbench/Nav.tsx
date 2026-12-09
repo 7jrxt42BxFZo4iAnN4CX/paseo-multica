@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-nati
 import { asList, asRecord, num, usePagedQuery, useQuery } from "./api";
 import { useUi } from "./bits";
 import { useWorkbench, type PageKey } from "./context";
+import { DocsNav } from "./DocsNav";
 import { initials, type Agent, type Issue, type Project } from "./model";
 
 /** RN-web 的 Pressable 会带 hovered，但 RN 0.81 的类型里没有声明。 */
@@ -13,6 +14,7 @@ type NavPressState = { pressed: boolean; hovered?: boolean };
 const RAIL: { key: PageKey; label: string; icon: string }[] = [
   { key: "overview", label: "AgentDetail.1", icon: "LayoutDashboard" },
   { key: "issues", label: "Nav.2", icon: "ListTodo" },
+  { key: "docs", label: "Docs.1", icon: "BookOpen" },
   { key: "projects", label: "Nav.3", icon: "FolderKanban" },
   { key: "team", label: "Nav.4", icon: "Users" },
   { key: "chat", label: "Nav.5", icon: "MessagesSquare" },
@@ -172,7 +174,7 @@ export function RailNav({ onWorkspacePicker }: { onWorkspacePicker(): void }) {
 }
 
 /** 二级侧栏只保留该分区独有、且主区域没有的内容；其余分区直接让位给主内容。 */
-const SIDEBAR_PAGES: PageKey[] = ["issues", "issue", "team", "autopilot", "settings"];
+const SIDEBAR_PAGES: PageKey[] = ["issues", "issue", "docs", "team", "autopilot", "settings"];
 
 export function SectionSidebar() {
   const { compact, stacked, narrow, navCollapsed, page } = useWorkbench();
@@ -182,6 +184,8 @@ export function SectionSidebar() {
       <ScrollView contentContainerStyle={{ paddingHorizontal: 8, paddingTop: 10, paddingBottom: 24 }}>
         {page === "issues" || page === "issue" ? (
           <WorkNav />
+        ) : page === "docs" ? (
+          <DocsNav />
         ) : page === "team" ? (
           <TeamNav />
         ) : page === "autopilot" ? (

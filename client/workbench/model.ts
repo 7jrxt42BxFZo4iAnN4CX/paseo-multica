@@ -190,6 +190,90 @@ export interface Label {
   updated_at?: string;
 }
 
+export interface DocFolder {
+  id: string;
+  workspace_id: string;
+  parent_id: string | null;
+  title: string;
+  position?: number | null;
+  created_by_type?: string;
+  created_by_id?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DocSummary {
+  id: string;
+  workspace_id: string;
+  folder_id: string | null;
+  title: string;
+  position?: number | null;
+  revision: number;
+  version_count: number;
+  created_by_type?: string;
+  created_by_id?: string;
+  updated_by_type?: string;
+  updated_by_id?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Doc extends DocSummary {
+  content: string;
+}
+
+export interface DocSearchHit extends DocSummary {
+  match_source: "title" | "content" | (string & {});
+  matched_snippet?: string | null;
+}
+
+export interface DocComment {
+  id: string;
+  doc_id: string;
+  parent_id: string | null;
+  author_type: string;
+  author_id: string;
+  content: string;
+  anchor_quote: string;
+  anchor_prefix: string;
+  anchor_suffix: string;
+  resolved_at: string | null;
+  resolved_by_type?: string | null;
+  resolved_by_id?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DocTaskRun {
+  id: string;
+  agent_id: string;
+  doc_thread_id: string;
+  status: string;
+  failure_reason?: string;
+  error?: string | null;
+  cancelled_by?: { type?: string; id?: string; name?: string } | null;
+  created_at: string;
+  completed_at: string | null;
+  can_cancel: boolean;
+}
+
+export interface DocVersion {
+  doc_id: string;
+  number: number;
+  title: string;
+  author_type: string;
+  author_id: string;
+  message: string;
+  action: string;
+  action_ref?: number | null;
+  task_id?: string | null;
+  issue_id?: string | null;
+  contributors?: { type: string; id: string }[];
+  created_at: string;
+  updated_at: string;
+  content?: string;
+}
+
 export interface WorkflowHandler {
   type: "none" | "member" | "agent" | "squad" | (string & {});
   id?: string | null;

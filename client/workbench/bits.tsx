@@ -738,6 +738,7 @@ export function Field({
   code,
   autoFocus,
   hint,
+  maxLength,
 }: {
   ui: Ui;
   label?: string;
@@ -749,6 +750,7 @@ export function Field({
   code?: boolean;
   autoFocus?: boolean;
   hint?: string;
+  maxLength?: number;
 }) {
   return (
     <View style={ui.s.gap6}>
@@ -760,6 +762,7 @@ export function Field({
         placeholderTextColor={ui.c.faint}
         secureTextEntry={secureTextEntry}
         multiline={multiline}
+        maxLength={maxLength}
         autoFocus={autoFocus}
         autoCapitalize="none"
         autoCorrect={false}

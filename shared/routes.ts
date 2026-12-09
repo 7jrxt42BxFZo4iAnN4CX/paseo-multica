@@ -1,4 +1,4 @@
-// Generated from Multica router (579 admin routes). Do not edit by hand.
+// Generated from the Multica router; docs discussion routes are patched in below.
 // Tuple: [method, path, handler]
 export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 export type ApiRouteTuple = readonly [HttpMethod, string, string];
@@ -224,6 +224,13 @@ export const API_ROUTES: readonly ApiRouteTuple[] = [
   ["GET", "/api/docs/{id}", "GetDoc"],
   ["PATCH", "/api/docs/{id}", "UpdateDoc"],
   ["POST", "/api/docs/{id}/move", "MoveDoc"],
+  // Docs discussions: newer Multica router entries, patched here until the generator reruns.
+  ["GET", "/api/docs/{id}/task-runs", "ListDocTaskRuns"],
+  ["GET", "/api/docs/{id}/comments", "ListDocComments"],
+  ["POST", "/api/docs/{id}/comments", "CreateDocComment"],
+  ["POST", "/api/docs/{id}/comments/{docCommentId}/resolve", "ResolveDocComment"],
+  ["POST", "/api/docs/{id}/comments/{docCommentId}/reopen", "ReopenDocComment"],
+  ["DELETE", "/api/docs/{id}/comments/{docCommentId}", "DeleteDocComment"],
   ["GET", "/api/docs/{id}/versions", "ListDocVersions"],
   ["GET", "/api/docs/{id}/versions/{number}", "GetDocVersion"],
   ["POST", "/api/feedback", "CreateFeedback"],

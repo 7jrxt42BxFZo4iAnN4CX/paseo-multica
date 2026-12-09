@@ -1,8 +1,8 @@
 # Multica
 
 Multica is a native admin console for Multica inside Paseo. It covers issues and kanban,
-projects, team (agents, squads, runtimes, skills), chat, automation, workflows, labels,
-inbox, execution logs and workspace settings. It works with the official Multica cloud
+the workspace knowledge base, projects, team (agents, squads, runtimes, skills), chat,
+automation, workflows, labels, inbox, execution logs and workspace settings. It works with the official Multica cloud
 (`https://api.multica.ai`) and with any self-hosted Multica server.
 
 ## How it works
@@ -48,6 +48,17 @@ its own key, workspace and internal-route preference.
   activity groups. A comment that dispatches an agent shows a live "agent is responding"
   row with step text, a seconds timer, a run-log shortcut and a confirmed stop action;
   when the run finishes it becomes a comment with a link to its run log.
+- **Knowledge base** — a folder/doc tree with search, create, rename, move and confirmed
+  delete. Docs open as rendered Markdown; **Edit** switches to a Markdown source editor
+  with a live preview (side by side on wide screens, tabs when narrow) and explicit save.
+  Saves carry the loaded revision, and a 409 keeps the draft with a "load latest" action;
+  drafts also survive leaving the page through local browser storage. **History** lists
+  saved versions, previews their Markdown and restores one. **Comments** opens anchored
+  discussions: on desktop/web, select text in the rendered doc to quote it; replies,
+  resolve/reopen, deletion of your own comments and `@` agent mentions are supported.
+  Agent runs started by a discussion show their status and a confirmed stop action.
+  Mobile can read and reply to existing discussions but cannot create a text anchor
+  because native text selection is not exposed to the plugin.
 - **Create with agent** — the New task dialog defaults to agent mode: pick an agent or
   squad, write a prompt, choose project / priority / due date, attach files on
   desktop/web, switch to manual, and keep creating. The agent creates the issue on the
@@ -69,7 +80,7 @@ its own key, workspace and internal-route preference.
   dropdown option fields, cron triggers, status handoff rules, colors and progress.
 - **Settings** — connections, workspace switching, members and invitations, profile,
   access tokens (shown once), notification preferences, an internal-route toggle, and an
-  embedded API explorer with 524 public routes (568 with internal routes enabled) that
+  embedded API explorer with 530 public routes (574 with internal routes enabled) that
   sends real requests and shows status, duration and response JSON.
 - **Loading behavior** — paginated lists fetch 20–50 items first and prefetch the next
   page near the bottom, with a load-more button and a loaded/total footer. Endpoints
@@ -78,7 +89,7 @@ its own key, workspace and internal-route preference.
   issues and pull requests. The links open github.com in the system browser only when
   clicked. Dismissing it persists `coCreateDismissed` in the daemon-side
   `connections.json`, so it stays hidden across restarts.
-- **Soft keyboard on touch devices** — the chat, issue detail and settings surfaces
+- **Soft keyboard on touch devices** — the chat, issue detail, doc editor and settings surfaces
   measure the real keyboard height (iOS keyboard events natively, `visualViewport` on
   touch web) and reserve that much space below the panel, so the composer and the row
   beneath it are not covered. Transcripts that were pinned to the bottom stay pinned as
@@ -98,7 +109,7 @@ its own key, workspace and internal-route preference.
   entering the new server's API key: both the connection test and the save handler
   reject a destination change without a new key, so a previous key is never sent to or
   retained for a different destination.
-- Issue content, comments, chat messages and agent instructions you write are sent to the
+- Issue content, doc Markdown, doc comments, chat messages and agent instructions you write are sent to the
   configured Multica server, which dispatches them to its own agent runtimes. This plugin
   sends nothing to any other third party.
 - Files selected in the create dialog are read only by the desktop/web client, sent to
@@ -121,3 +132,11 @@ its own key, workspace and internal-route preference.
 - Attachments in the create dialog are available on desktop/web only; the native
   iOS/Android client hides the picker because the plugin SDK has no native document
   picker.
+- Knowledge-base editing is single-writer: the plugin uses the official solo mode and
+  revision-conflict detection instead of Multica's realtime collaboration service, so it
+  never exposes a collaboration ticket to the interface. Drag-and-drop reordering and the
+  sort-settings panel are not included; docs are ordered by the server and organized with
+  **Move to…**.
+- The knowledge base needs a Multica server whose API includes the docs routes; an older
+  self-hosted build shows a load error in that section while the rest of the plugin keeps
+  working.

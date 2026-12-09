@@ -92,12 +92,13 @@ const btn = (x, y, label, o = {}) => {
   return { svg: rect(x, y, w, 30, { r: 8, fill: o.primary ? C.fg : C.card, stroke: o.primary ? undefined : C.border }) + text(x + 12, y + 19.5, label, { size, fill: o.primary ? C.canvas : C.muted, weight: 500 }), w };
 };
 
-const RAIL_ITEMS = ["overview", "issues", "projects", "team", "chat", "autopilot", "workflows", "labels"];
+const RAIL_ITEMS = ["overview", "issues", "docs", "projects", "team", "chat", "autopilot", "workflows", "labels"];
 const railIcon = (key, x, y, color) => {
   const s = { fill: "none", stroke: color, sw: 1.5 };
   switch (key) {
     case "overview": return rect(x, y, 7, 7, { r: 1.5, ...s }) + rect(x + 9, y, 7, 7, { r: 1.5, ...s }) + rect(x, y + 9, 7, 7, { r: 1.5, ...s }) + rect(x + 9, y + 9, 7, 7, { r: 1.5, ...s });
     case "issues": return line(x, y + 2, x + 16, y + 2, color, 1.5) + line(x, y + 8, x + 16, y + 8, color, 1.5) + line(x, y + 14, x + 10, y + 14, color, 1.5);
+    case "docs": return `<path d="M${x + 1} ${y + 2} h5 q2 0 2 2 v10 h-5 q-2 0 -2 -2 z M${x + 9} ${y + 4} q0 -2 2 -2 h4 v10 h-4 q-2 0 -2 2 z" fill="none" stroke="${color}" stroke-width="1.5"/>`;
     case "projects": return `<path d="M${x} ${y + 3} h6 l2 2 h8 v9 h-16 z" fill="none" stroke="${color}" stroke-width="1.5"/>`;
     case "team": return circle(x + 5, y + 5, 3, { stroke: color, sw: 1.5 }) + circle(x + 12, y + 6, 2.5, { stroke: color, sw: 1.5 }) + `<path d="M${x} ${y + 14} q5 -5 10 0 M${x + 9} ${y + 14} q3.5 -4 7 0" fill="none" stroke="${color}" stroke-width="1.5"/>`;
     case "chat": return `<path d="M${x} ${y} h16 v10 h-9 l-4 4 v-4 h-3 z" fill="none" stroke="${color}" stroke-width="1.5"/>`;

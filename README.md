@@ -1,7 +1,7 @@
 # Multica Workbench for Paseo
 
 A native Paseo plugin that recreates the Multica admin console inside Paseo: issues,
-kanban, projects, team, chat, automation, workflows, labels, inbox and workspace
+knowledge-base docs, kanban, projects, team, chat, automation, workflows, labels, inbox and workspace
 settings — all talking directly to the Multica backend API. Works with the official
 cloud (`https://api.multica.ai`) and any self-hosted Multica server.
 
@@ -22,6 +22,12 @@ cloud (`https://api.multica.ai`) and any self-hosted Multica server.
   with per-comment reply bands, `@` agent mentions and resolve toggles; per-comment
   activity groups; a live "agent is responding" row under the triggering comment with
   step text, elapsed time, run-log shortcut and a confirmed cancel action.
+- **Knowledge base** — workspace folder/doc tree with search, create, rename, move and
+  delete; Markdown read/edit mode with live preview and revision-conflict recovery;
+  version history with restore; anchored comment discussions with `@` agent mentions and
+  run status/cancel. Desktop/web starts a discussion from selected text; mobile replies,
+  resolves and reopens existing discussions. Editing is single-writer (official solo
+  mode), not realtime co-editing.
 - **Execution visibility** — right-panel execution log (cost / tokens / agent work),
   run-history modal with per-agent bars and day-grouped table, and a searchable
   per-run step log (offsets, durations, commands, outputs).
@@ -33,7 +39,7 @@ cloud (`https://api.multica.ai`) and any self-hosted Multica server.
   members & invitations, profile, access tokens, notification preferences, internal-route
   toggle, and the embedded API explorer (the single entry point for interface debugging).
 - **Touch & soft keyboard** — on iPad / iPhone (native app and touch web) the chat, issue
-  reply and settings surfaces lift their input area above the soft keyboard by the
+  reply, doc editor and settings surfaces lift their input area above the soft keyboard by the
   measured keyboard height, so the composer and the row beneath it stay visible; a
   bottom-pinned transcript stays pinned while the viewport shrinks. Desktop is unchanged.
 
@@ -57,6 +63,9 @@ cloud (`https://api.multica.ai`) and any self-hosted Multica server.
 - Debug any backend endpoint in **Settings → API debugging**: pick a route, edit path /
   query / body JSON (for example `{"limit": 1}`), send, and inspect status, duration and
   the response JSON.
+- Open **Knowledge base → New doc**, write Markdown with the live preview, then select a
+  sentence in read mode and start a comment with `@<agent-name>` to have an agent answer
+  or update the doc.
 - Switch between several Multica servers (official cloud + self-hosted) from the workspace
   picker; each connection keeps its own key, workspace and internal-route preference.
 

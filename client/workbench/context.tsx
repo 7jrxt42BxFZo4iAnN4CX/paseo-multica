@@ -21,6 +21,7 @@ export type PageKey =
   | "overview"
   | "issues"
   | "issue"
+  | "docs"
   | "projects"
   | "inbox"
   | "labels"
