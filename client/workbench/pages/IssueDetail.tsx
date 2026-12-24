@@ -1,5 +1,5 @@
 import { t } from "../i18n";
-import { Icon, Markdown, Modal } from "@getpaseo/plugin/client/ui";
+import { Icon, Modal } from "@getpaseo/plugin/client/ui";
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import {
   Pressable,
@@ -12,6 +12,7 @@ import {
   type NativeSyntheticEvent,
 } from "react-native";
 import { Avatar, Btn, Divider, Empty, ErrorNote, Field, IconBtn, LoadingRow, Tag, enterToSend, useUi, type Ui , Select } from "../bits";
+import { MarkdownWithHtml } from "../MarkdownWithHtml";
 import { useKeyboardInset } from "../../use-keyboard-inset";
 import { asList, asRecord, useQuery } from "../api";
 import { refreshInboxBadge } from "../badge";
@@ -504,7 +505,7 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
       </View>
 
       {issue.description ? (
-        <Markdown>{issue.description}</Markdown>
+        <MarkdownWithHtml ui={ui}>{issue.description}</MarkdownWithHtml>
       ) : (
         <Text style={[ui.s.muted, { fontStyle: "italic" }]}>{t("IssueDetail.46")}</Text>
       )}
@@ -1460,7 +1461,7 @@ function CommentCard({
       </View>
       {item.content ? (
         <View style={{ paddingLeft: 32 }}>
-          <Markdown>{item.content}</Markdown>
+          <MarkdownWithHtml ui={ui}>{item.content}</MarkdownWithHtml>
         </View>
       ) : liveTask ? null : (
         <Text style={[ui.s.tiny, { paddingLeft: 32, fontStyle: "italic" }]}>{t("IssueDetail.145")}</Text>

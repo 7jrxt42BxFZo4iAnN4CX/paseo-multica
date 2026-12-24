@@ -1,9 +1,10 @@
 import { t } from "../i18n";
-import { Icon, Markdown, Modal } from "@getpaseo/plugin/client/ui";
+import { Icon, Modal } from "@getpaseo/plugin/client/ui";
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { asList, asRecord, useQuery } from "../api";
 import { Btn, Chips, Empty, ErrorNote, IconBtn, LoadingRow, useUi, type Ui } from "../bits";
+import { MarkdownWithHtml } from "../MarkdownWithHtml";
 import { useWorkbench } from "../context";
 import { captureDocAnchor, childDocs, childFolders, folderAncestors, revealDocQuote, type DocAnchor } from "../docs";
 import { DocDeleteDialog, DocMoveDialog, DocNameDialog, type DocTarget } from "../DocsDialogs";
@@ -627,7 +628,7 @@ function DocDetailPage({ docId, edit }: { docId: string; edit: boolean }) {
                       { flex: 1, minHeight: 420, padding: 14, backgroundColor: ui.c.surface0 },
                     ]}
                   >
-                    {previewContent.trim() ? <Markdown>{previewContent}</Markdown> : <Text style={ui.s.tiny}>{t("Docs.46")}</Text>}
+                    {previewContent.trim() ? <MarkdownWithHtml ui={ui}>{previewContent}</MarkdownWithHtml> : <Text style={ui.s.tiny}>{t("Docs.46")}</Text>}
                   </View>
                 ) : null}
               </View>
@@ -640,7 +641,7 @@ function DocDetailPage({ docId, edit }: { docId: string; edit: boolean }) {
                 </Text>
                 <Text style={ui.s.tiny}>{t("Docs.82", { a: relTime(current.updated_at) })}</Text>
                 <View id={bodyId}>
-                  <Markdown>{current.content || ""}</Markdown>
+                  <MarkdownWithHtml ui={ui}>{current.content || ""}</MarkdownWithHtml>
                 </View>
               </View>
             </ScrollView>
@@ -1140,7 +1141,9 @@ function CommentMessage({
         <View style={ui.s.grow} />
         {canDelete ? <IconBtn ui={ui} icon="Trash2" label={t("Docs.71")} size={12} busy={busy} onPress={onDelete} /> : null}
       </View>
-      <Markdown>{displayMentions(comment.content)}</Markdown>
+      <MarkdownWithHtml ui={ui} transformMarkdown={displayMentions}>
+        {comment.content}
+      </MarkdownWithHtml>
     </View>
   );
 }
@@ -1311,7 +1314,7 @@ function DocHistoryDialog({
             <View style={{ gap: 6 }}>
               {loading ? <LoadingRow ui={ui} label={t("Docs.37")} /> : preview?.content ? (
                 <ScrollView style={{ maxHeight: 220, borderWidth: 1, borderColor: ui.c.border, borderRadius: 8, padding: 10 }}>
-                  <Markdown>{preview.content}</Markdown>
+                  <MarkdownWithHtml ui={ui}>{preview.content}</MarkdownWithHtml>
                 </ScrollView>
               ) : (
                 <Text style={ui.s.tiny}>{t("Docs.94")}</Text>

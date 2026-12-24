@@ -1151,6 +1151,14 @@ export const resources = {
     "104": "Restored",
     "105": "Delete the whole discussion? This cannot be undone.",
     "106": "New doc in this folder"
+  },
+  "HtmlBlock": {
+    "1": "Preview",
+    "2": "Source",
+    "3": "Expand all",
+    "4": "Collapse",
+    "5": "HTML preview",
+    "6": "HTML source"
   }
 },
   "zh-CN": {
@@ -2304,6 +2312,14 @@ export const resources = {
     "104": "已恢复",
     "105": "删除整个讨论？此操作无法撤销。",
     "106": "在此文件夹新建文档"
+  },
+  "HtmlBlock": {
+    "1": "预览",
+    "2": "源码",
+    "3": "展开全部",
+    "4": "收起",
+    "5": "HTML 预览",
+    "6": "HTML 源码"
   }
 },
 } as const;

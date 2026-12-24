@@ -1085,5 +1085,11 @@
   "Docs.103": "Failed to delete the comment",
   "Docs.104": "Restored",
   "Docs.105": "Delete the whole discussion? This cannot be undone.",
-  "Docs.106": "New doc in this folder"
+  "Docs.106": "New doc in this folder",
+  "HtmlBlock.1": "Preview",
+  "HtmlBlock.2": "Source",
+  "HtmlBlock.3": "Expand all",
+  "HtmlBlock.4": "Collapse",
+  "HtmlBlock.5": "HTML preview",
+  "HtmlBlock.6": "HTML source"
 }

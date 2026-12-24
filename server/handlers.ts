@@ -29,6 +29,16 @@ import {
   type ResolvedServer,
 } from "./store";
 
+/**
+ * 评论内容裁剪预算：单条 20k、合计约 500k 字符。
+ * - 20,000 字符可完整保留 1.1–1.3 万字的确认卡评论；
+ * - 200 条评论最坏从 20M 字符压到约 500k，避免 8s 轮询压垮桥接；
+ * - 单条上限（20k）低于客户端 HTML_PREVIEW_MAX_SOURCE（200,000）：评论内嵌的 html
+ *   代码块先受 20k 评论上限约束；预览上限主要兜底需求描述/文档等未被评论裁剪的内容。
+ */
+const COMMENT_CONTENT_LIMIT = 20_000;
+const COMMENTS_CONTENT_BUDGET = 500_000;
+
 export function createHandlers() {
   const logInflight = new Map<string, Promise<RpcOutput<typeof taskLogRpc>>>();
   const list = async () => readConnections();
@@ -234,7 +244,13 @@ export function createHandlers() {
     const clip = (v: unknown, n: number) => (typeof v === "string" ? v.slice(0, n) : v);
     const runs = asArr(runsRaw).map((r) => ({ ...r, result: r.result && typeof r.result === "object" ? { ...r.result, output: clip((r.result as Record<string, unknown>).output, 300) } : r.result }));
     const timeline = asArr(timelineRaw).map((e) => ({ ...e, details: e.details && typeof e.details === "object" ? { ...e.details, handoff_note: clip((e.details as Record<string, unknown>).handoff_note, 400) } : e.details }));
-    const comments = asArr(commentsRaw).map((c) => ({ ...c, content: clip(c.content, 4000) }));
+    let commentBudget = COMMENTS_CONTENT_BUDGET;
+    const comments = asArr(commentsRaw).map((c) => {
+      if (typeof c.content !== "string") return { ...c };
+      const content = c.content.slice(0, Math.min(COMMENT_CONTENT_LIMIT, commentBudget));
+      commentBudget -= content.length;
+      return { ...c, content };
+    });
     return {
       runs,
       usage: usageRaw && typeof usageRaw === "object" && !Array.isArray(usageRaw) ? (usageRaw as Record<string, unknown>) : {},

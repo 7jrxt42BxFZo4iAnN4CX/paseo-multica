@@ -59,6 +59,18 @@ its own key, workspace and internal-route preference.
   Agent runs started by a discussion show their status and a confirmed stop action.
   Mobile can read and reply to existing discussions but cannot create a text anchor
   because native text selection is not exposed to the plugin.
+- **HTML previews** — fenced code blocks tagged `html` in issue descriptions, issue
+  comments, doc comments, docs and version previews render on desktop/web as a card with
+  **Preview** / **Source** tabs. Previews follow the Paseo light/dark theme, collapse over
+  480px behind **Expand all** / **Collapse** (collapsed previews ignore pointer input and
+  do not scroll; expanded previews use the measured height capped at 4,000px and scroll
+  inside the frame beyond that). Content is parsed inertly through a detached template and
+  reduced to a static subset (`style`, CSS variables, `input` / `label` CSS toggles, basic
+  inline SVG and `data:` images) inside a sandboxed frame with a strict CSP; CSS escapes are
+  decoded before scanning, and scripts, event handlers, navigation, forms and external
+  requests are blocked. The source tab is plain text, mention links in HTML segments are
+  rewritten for display, and oversized, unavailable or unmeasured (about one second)
+  previews fall back to plain source. Native clients keep the normal Markdown code block.
 - **Create with agent** — the New task dialog defaults to agent mode: pick an agent or
   squad, write a prompt, choose project / priority / due date, attach files on
   desktop/web, switch to manual, and keep creating. The agent creates the issue on the
@@ -112,6 +124,16 @@ its own key, workspace and internal-route preference.
 - Issue content, doc Markdown, doc comments, chat messages and agent instructions you write are sent to the
   configured Multica server, which dispatches them to its own agent runtimes. This plugin
   sends nothing to any other third party.
+- HTML previews render locally in a sandboxed `srcdoc` iframe with a strict CSP; the
+  plugin sends no preview content anywhere. Only a built-in nonce-authorized height script
+  runs inside the frame, and the parent accepts its clamped height message only when the
+  message source is the preview frame.
+- Issue-insight polling clips each comment's content to 20,000 characters and all comments
+  together to about 500,000 characters before crossing RPC (previously up to 20,000,000
+  characters per poll). 20,000 characters keeps 11k–13k-character confirmation cards
+  complete. This per-comment cap is tighter than the client's `HTML_PREVIEW_MAX_SOURCE`
+  (200,000): HTML blocks inside comments must fit within the 20,000-character comment clip,
+  while issue descriptions and docs rely on the 200,000-character preview limit.
 - Files selected in the create dialog are read only by the desktop/web client, sent to
   the Paseo daemon as base64, and uploaded to the configured Multica server's
   `/api/upload-file`; the plugin sends them nowhere else and does not log their contents.
@@ -137,6 +159,15 @@ its own key, workspace and internal-route preference.
   never exposes a collaboration ticket to the interface. Drag-and-drop reordering and the
   sort-settings panel are not included; docs are ordered by the server and organized with
   **Move to…**.
+- HTML previews are desktop/web only (native clients show the Markdown code fence) and
+  cover a static subset: scripts, event handlers, links, form submission, navigation and
+  external resources are removed; CSS escapes are decoded before filtering and the strict
+  CSP remains as a fallback. Previews over 200,000 characters, environments without a DOM
+  or secure random source, and frames that do not report a height within about one second
+  show plain source instead. Collapsed previews are fixed at 480px and not scrollable;
+  expanded previews cap at 4,000px and scroll inside the frame. Markdown segments around
+  an HTML card render independently, so reference-style link definitions and ordered-list
+  numbering do not continue across a card.
 - The knowledge base needs a Multica server whose API includes the docs routes; an older
   self-hosted build shows a load error in that section while the rest of the plugin keeps
   working.

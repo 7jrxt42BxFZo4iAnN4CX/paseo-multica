@@ -1085,5 +1085,11 @@
   "Docs.103": "删除评论失败",
   "Docs.104": "已恢复",
   "Docs.105": "删除整个讨论？此操作无法撤销。",
-  "Docs.106": "在此文件夹新建文档"
+  "Docs.106": "在此文件夹新建文档",
+  "HtmlBlock.1": "预览",
+  "HtmlBlock.2": "源码",
+  "HtmlBlock.3": "展开全部",
+  "HtmlBlock.4": "收起",
+  "HtmlBlock.5": "HTML 预览",
+  "HtmlBlock.6": "HTML 源码"
 }

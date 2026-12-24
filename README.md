@@ -28,6 +28,20 @@ cloud (`https://api.multica.ai`) and any self-hosted Multica server.
   run status/cancel. Desktop/web starts a discussion from selected text; mobile replies,
   resolves and reopens existing discussions. Editing is single-writer (official solo
   mode), not realtime co-editing.
+- **HTML previews** — fenced code blocks tagged `html` in issue descriptions, issue
+  comments, doc comments, docs and version previews render as a card with **Preview** /
+  **Source** tabs on desktop/web. Previews follow the Paseo light/dark theme, collapse at
+  480px with **Expand all** / **Collapse** (collapsed previews do not scroll; expanded
+  previews use the measured height up to 4,000px and scroll inside the frame beyond that).
+  HTML is parsed inertly and reduced to a static subset (`style`, CSS variables, `input` /
+  `label` CSS toggles, basic inline SVG and `data:` images) inside a sandboxed frame with a
+  strict CSP, blocking scripts, event handlers, navigation, forms and external requests;
+  CSS escapes are decoded before filtering, and mention links in HTML segments are rewritten
+  for display. Previews over 200,000 characters, environments without a DOM or secure random
+  source, or frames that do not report a height within about one second fall back to plain
+  source; native clients keep the normal Markdown code block. Markdown segments around an
+  HTML card render independently, so reference-style link definitions and ordered-list
+  numbering do not continue across a card.
 - **Execution visibility** — right-panel execution log (cost / tokens / agent work),
   run-history modal with per-agent bars and day-grouped table, and a searchable
   per-run step log (offsets, durations, commands, outputs).
@@ -66,6 +80,10 @@ cloud (`https://api.multica.ai`) and any self-hosted Multica server.
 - Open **Knowledge base → New doc**, write Markdown with the live preview, then select a
   sentence in read mode and start a comment with `@<agent-name>` to have an agent answer
   or update the doc.
+- Write a fenced code block tagged `html` in an issue description, comment or doc; switch
+  between **Preview** and **Source** on the card, and use **Expand all** / **Collapse** when
+  the rendered snippet is taller than 480px. Keep reference-style link definitions and
+  ordered-list numbering inside the same Markdown segment before or after the card.
 - Switch between several Multica servers (official cloud + self-hosted) from the workspace
   picker; each connection keeps its own key, workspace and internal-route preference.
 
@@ -104,6 +122,19 @@ appear in any committed asset.
   behind a confirmation dialog.
 - All HTTP requests are issued by the daemon to the configured Multica base URL only.
   No telemetry, no hidden network calls, no dynamic code evaluation.
+- HTML previews render in a sandboxed iframe (`sandbox="allow-scripts"`, no same-origin)
+  with a strict CSP at the top of the document. Raw HTML is parsed inertly through a
+  detached `<template>` and reduced to a static allowlist; CSS escapes are decoded before
+  scanning so `\75 rl()`-style bypasses are stripped, scripts, event handlers, links, forms
+  and external resources are dropped, and the only script is a nonce-bound height reporter
+  whose message source and clamped height are verified by the parent. The strict CSP stays
+  as the fallback boundary if a CSS path is ever missed.
+- Issue-insight polling clips each comment to 20,000 characters and all comments together
+  to about 500,000 characters before crossing RPC, so 11k–13k-character confirmation cards
+  stay complete while the worst-case 200-comment response stays bounded. The 20,000-character
+  per-comment cap is tighter than the 200,000-character HTML preview limit
+  (`HTML_PREVIEW_MAX_SOURCE`): HTML blocks inside comments must fit within the comment clip,
+  while issue descriptions and docs rely on the preview limit.
 - Credentials never reach the client bundle, logs, or documentation.
 - See `OVERVIEW.md` for the full capability / permission / data-access description and
   `AGENTS.md` for contributor and release rules.
