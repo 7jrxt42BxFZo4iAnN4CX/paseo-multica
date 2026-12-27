@@ -1456,15 +1456,17 @@ function ReplyBand({
           placeholder={t("IssueDetail.134")}
           placeholderTextColor={ui.c.faint}
           multiline
+          numberOfLines={1}
           {...enterToSend(onSend)}
           style={{
             flex: 1,
-            minHeight: dk ? 20 : 24,
+            minHeight: dk === 2 ? 17 : dk === 1 ? 19 : 21,
             maxHeight: 120,
             color: ui.c.fg,
             fontSize: dk ? 12.5 : 13,
             lineHeight: dk ? 17 : 19,
-            paddingVertical: dk ? 1 : 2,
+            paddingVertical: dk ? 0 : 1,
+            textAlignVertical: "center",
           }}
         />
         {allowMentions ? (
@@ -1542,15 +1544,17 @@ function CommentComposer({
         placeholder={placeholder}
         placeholderTextColor={ui.c.faint}
         multiline
+        numberOfLines={1}
         {...enterToSend(onSend)}
         style={{
-          minHeight: dk === 2 ? 26 : dk === 1 ? 30 : 36,
+          minHeight: dk === 2 ? 18 : dk === 1 ? 20 : 23,
           maxHeight: 140,
           color: ui.c.fg,
           fontSize: dk ? 13 : 14,
           lineHeight: dk ? 18 : 20,
           paddingHorizontal: dk ? 2 : 4,
-          paddingVertical: dk ? 2 : 4,
+          paddingVertical: dk ? 1 : 2,
+          textAlignVertical: "center",
         }}
       />
       <View style={[ui.s.row, { gap: 2 }]}>
