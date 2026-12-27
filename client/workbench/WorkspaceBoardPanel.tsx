@@ -3,7 +3,7 @@ import type { PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
 import { useWorkspace } from "@getpaseo/plugin/client";
 import { Icon, Loading, Modal } from "@getpaseo/plugin/client/ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { asList, useApi, useQuery } from "./api";
 import { Empty, ErrorNote, injectChrome, useUi } from "./bits";
 import { WorkbenchProvider, useWorkbench, type PageKey } from "./context";
@@ -214,9 +214,9 @@ export function MulticaBoardPanel(props: PluginWorkspacePanelProps) {
   );
 
   const providerParams: Record<string, string> = useMemo(() => {
-    if (page === "issue" && issueId) return { id: issueId };
     const result: Record<string, string> = { view };
     if (resolvedProjectId) result.project = resolvedProjectId;
+    if (page === "issue" && issueId) result.id = issueId;
     return result;
   }, [page, issueId, view, resolvedProjectId]);
 
@@ -249,6 +249,10 @@ export function MulticaBoardPanel(props: PluginWorkspacePanelProps) {
         workspaceProjectName={workspaceProjectName}
         creating={creating}
         onCreateProject={() => void createProject()}
+        onCloseIssue={() => {
+          setPage("issues");
+          setIssueId(null);
+        }}
       />
     </WorkbenchProvider>
   );
@@ -273,6 +277,7 @@ function PanelScaffold({
   workspaceProjectName,
   creating,
   onCreateProject,
+  onCloseIssue,
 }: {
   theme: PluginWorkspacePanelProps["theme"];
   compact: boolean;
@@ -292,9 +297,11 @@ function PanelScaffold({
   workspaceProjectName: string;
   creating: boolean;
   onCreateProject(): void;
+  onCloseIssue(): void;
 }) {
   const ctx = useWorkbench();
   const ui = useUi(theme, compact);
+  const { height: windowHeight } = useWindowDimensions();
 
   useEffect(() => {
     injectChrome(ui.c.dark, ui.c.scrollThumb, ui.c.scrollThumbHover);
@@ -417,7 +424,7 @@ function PanelScaffold({
       ) : null}
 
       <View style={{ flex: 1, minHeight: 0 }}>
-        {page === "issue" && issueId ? (
+        {page === "issue" && issueId && !ctx.issuePopup ? (
           <IssueDetailPage key={issueId} issueId={issueId} />
         ) : (
           <IssuesPage
@@ -428,6 +435,23 @@ function PanelScaffold({
           />
         )}
       </View>
+
+      {ctx.issuePopup && page === "issue" && issueId ? (
+        <Modal
+          title={t("PaseoPanel.69")}
+          icon={<Icon name="SquarePen" size={16} color={ui.c.muted} />}
+          open
+          onOpenChange={(next) => {
+            if (!next) onCloseIssue();
+          }}
+        >
+          <Modal.Content>
+            <View style={{ height: Math.max(360, Math.min(760, windowHeight * 0.78)) }}>
+              <IssueDetailPage key={issueId} issueId={issueId} />
+            </View>
+          </Modal.Content>
+        </Modal>
+      ) : null}
 
       <Modal
         title={t("PaseoPanel.14")}

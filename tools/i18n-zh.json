@@ -1159,5 +1159,14 @@
   "PaseoPanel.65": "任务已创建并发送到 Paseo：{{a}}",
   "PaseoPanel.66": "任务已创建但未发送到 Paseo：{{a}}",
   "PaseoPanel.67": "新的 Paseo 会话",
-  "PaseoPanel.68": "主要代理"
+  "PaseoPanel.68": "主要代理",
+  "PaseoPanel.69": "任务",
+  "PaseoPanel.70": "在弹出窗口中打开任务",
+  "PaseoPanel.71": "在面板上方的模态窗口中打开任务详情。",
+  "PaseoPanel.72": "已启用任务弹窗",
+  "PaseoPanel.73": "已关闭任务弹窗",
+  "PaseoPanel.74": "优先级的彩色圆点显示",
+  "PaseoPanel.75": "在卡片上用彩色圆点显示任务优先级。",
+  "PaseoPanel.76": "已启用优先级圆点",
+  "PaseoPanel.77": "已关闭优先级圆点"
 }

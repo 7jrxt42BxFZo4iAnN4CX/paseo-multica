@@ -26,6 +26,8 @@ interface StoredState {
   hideCardProject: boolean;
   hideNewButton: boolean;
   paseoMode: boolean;
+  issuePopup: boolean;
+  priorityDots: boolean;
   servers: StoredServer[];
 }
 
@@ -65,7 +67,7 @@ function seedState(): StoredState {
     createdAt: now,
     updatedAt: now,
   };
-  return { version: 1, activeServerId: server.id, allowInternal: false, coCreateDismissed: false, hideUnassigned: false, hideCardProject: false, hideNewButton: false, paseoMode: false, servers: [server] };
+  return { version: 1, activeServerId: server.id, allowInternal: false, coCreateDismissed: false, hideUnassigned: false, hideCardProject: false, hideNewButton: false, paseoMode: false, issuePopup: false, priorityDots: false, servers: [server] };
 }
 
 function coerceState(raw: unknown): StoredState {
@@ -100,6 +102,8 @@ function coerceState(raw: unknown): StoredState {
     hideCardProject: input.hideCardProject === true,
     hideNewButton: input.hideNewButton === true,
     paseoMode: input.paseoMode === true,
+    issuePopup: input.issuePopup === true,
+    priorityDots: input.priorityDots === true,
     servers,
   };
 }
@@ -159,6 +163,8 @@ function view(state: StoredState): ConnectionsView {
     hideCardProject: state.hideCardProject,
     hideNewButton: state.hideNewButton,
     paseoMode: state.paseoMode,
+    issuePopup: state.issuePopup,
+    priorityDots: state.priorityDots,
     storePath: storeFile,
   };
 }
@@ -272,6 +278,8 @@ export async function savePreferences(input: {
   hideCardProject?: boolean;
   hideNewButton?: boolean;
   paseoMode?: boolean;
+  issuePopup?: boolean;
+  priorityDots?: boolean;
 }): Promise<ConnectionsView> {
   return mutate((state) => {
     if (typeof input.allowInternal === "boolean") state.allowInternal = input.allowInternal;
@@ -280,6 +288,8 @@ export async function savePreferences(input: {
     if (typeof input.hideCardProject === "boolean") state.hideCardProject = input.hideCardProject;
     if (typeof input.hideNewButton === "boolean") state.hideNewButton = input.hideNewButton;
     if (typeof input.paseoMode === "boolean") state.paseoMode = input.paseoMode;
+    if (typeof input.issuePopup === "boolean") state.issuePopup = input.issuePopup;
+    if (typeof input.priorityDots === "boolean") state.priorityDots = input.priorityDots;
     return view(state);
   });
 }

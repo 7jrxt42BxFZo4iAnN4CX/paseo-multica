@@ -15,6 +15,7 @@ import {
 import { Avatar, Btn, Divider, Empty, ErrorNote, Field, IconBtn, LoadingRow, Tag, enterToSend, useUi, type Ui , Select } from "../bits";
 import { MarkdownWithHtml } from "../MarkdownWithHtml";
 import { PaseoIssueActions, relayCommentToMain } from "../PaseoIssueBridge";
+import { markCommentsSeen } from "../comment-counts";
 import { useKeyboardInset } from "../../use-keyboard-inset";
 import { asList, asRecord, useQuery } from "../api";
 import { refreshInboxBadge } from "../badge";
@@ -164,6 +165,11 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
 
   const insights = useIssueInsights(issueId, bump, !ctx.loading);
   const runs = insights.runs;
+
+  useEffect(() => {
+    if (!issueId || insights.loading) return;
+    markCommentsSeen(issueId, insights.comments.length);
+  }, [issueId, insights.loading, insights.comments.length]);
   const triggerOf = (task: ActiveTask): string | null => {
     const att = runs.find((run) => run.id === task.id)?.attribution ?? task.attribution ?? null;
     return att?.evidence?.kind === "comment" ? (att.evidence.ref_id ?? null) : null;

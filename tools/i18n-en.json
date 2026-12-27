@@ -1159,5 +1159,14 @@
   "PaseoPanel.65": "Issue created and sent to Paseo: {{a}}",
   "PaseoPanel.66": "Issue created but not sent to Paseo: {{a}}",
   "PaseoPanel.67": "new Paseo session",
-  "PaseoPanel.68": "main agent"
+  "PaseoPanel.68": "main agent",
+  "PaseoPanel.69": "Issue",
+  "PaseoPanel.70": "Open issue in a popup",
+  "PaseoPanel.71": "Open the issue detail in a modal window over the board.",
+  "PaseoPanel.72": "Issue popup enabled",
+  "PaseoPanel.73": "Issue popup disabled",
+  "PaseoPanel.74": "Priority as colored dots",
+  "PaseoPanel.75": "Show issue priority as a colored dot on cards.",
+  "PaseoPanel.76": "Priority dots on",
+  "PaseoPanel.77": "Priority dots off"
 }

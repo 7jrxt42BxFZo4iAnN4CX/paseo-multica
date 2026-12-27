@@ -26,6 +26,8 @@ export const connectionsViewSchema = z.object({
   hideCardProject: z.boolean(),
   hideNewButton: z.boolean(),
   paseoMode: z.boolean(),
+  issuePopup: z.boolean(),
+  priorityDots: z.boolean(),
   storePath: z.string(),
 });
 export type ConnectionsView = z.infer<typeof connectionsViewSchema>;
@@ -166,8 +168,16 @@ export const preferencesSaveRpc = defineRpc({
     hideCardProject: z.boolean().optional(),
     hideNewButton: z.boolean().optional(),
     paseoMode: z.boolean().optional(),
+    issuePopup: z.boolean().optional(),
+    priorityDots: z.boolean().optional(),
   }),
   output: connectionsViewSchema,
+});
+
+export const issueCommentCountsRpc = defineRpc({
+  name: "workbench.issue_comment_counts",
+  input: z.object({ issueIds: z.array(z.string().min(1)).max(200) }),
+  output: z.object({ counts: z.record(z.string(), z.number().int().nonnegative()) }),
 });
 
 export const bootstrapRpc = defineRpc({

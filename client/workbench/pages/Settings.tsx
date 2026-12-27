@@ -46,6 +46,8 @@ export function SettingsPage({ initialTab }: { initialTab?: "connection" | "work
   const [hideCardProjectBusy, setHideCardProjectBusy] = useState(false);
   const [hideNewButtonBusy, setHideNewButtonBusy] = useState(false);
   const [paseoModeBusy, setPaseoModeBusy] = useState(false);
+  const [issuePopupBusy, setIssuePopupBusy] = useState(false);
+  const [priorityDotsBusy, setPriorityDotsBusy] = useState(false);
 
   const afterChange = async (message?: string) => {
     await ctx.reloadBootstrap();
@@ -135,6 +137,36 @@ export function SettingsPage({ initialTab }: { initialTab?: "connection" | "work
       toast.error(errorMessage(cause));
     } finally {
       setHideNewButtonBusy(false);
+    }
+  };
+
+  const toggleIssuePopup = async () => {
+    if (!connections || issuePopupBusy) return;
+    setIssuePopupBusy(true);
+    try {
+      const next = !connections.issuePopup;
+      await prefRpc({ issuePopup: next });
+      await ctx.reloadConnections();
+      toast.show(next ? t("PaseoPanel.72") : t("PaseoPanel.73"), { variant: "success" });
+    } catch (cause) {
+      toast.error(errorMessage(cause));
+    } finally {
+      setIssuePopupBusy(false);
+    }
+  };
+
+  const togglePriorityDots = async () => {
+    if (!connections || priorityDotsBusy) return;
+    setPriorityDotsBusy(true);
+    try {
+      const next = !connections.priorityDots;
+      await prefRpc({ priorityDots: next });
+      await ctx.reloadConnections();
+      toast.show(next ? t("PaseoPanel.76") : t("PaseoPanel.77"), { variant: "success" });
+    } catch (cause) {
+      toast.error(errorMessage(cause));
+    } finally {
+      setPriorityDotsBusy(false);
     }
   };
 
@@ -412,6 +444,58 @@ export function SettingsPage({ initialTab }: { initialTab?: "connection" | "work
             }}
           >
             <View style={{ width: 19, height: 19, borderRadius: 10, backgroundColor: connections?.hideNewButton ? ui.c.accentFg : ui.c.muted }} />
+          </View>
+        </Pressable>
+        <Divider ui={ui} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t("PaseoPanel.70")}
+          onPress={() => void toggleIssuePopup()}
+          disabled={issuePopupBusy}
+          style={({ pressed }) => [ui.s.row, { gap: 10, paddingVertical: 4 }, pressed && ui.s.pressed]}
+        >
+          <Icon name="SquarePen" size={17} color={connections?.issuePopup ? ui.c.accent : ui.c.muted} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={[ui.s.body, { fontWeight: "600" }]}>{t("PaseoPanel.70")}</Text>
+            <Text style={ui.s.tiny}>{t("PaseoPanel.71")}</Text>
+          </View>
+          <View
+            style={{
+              width: 40,
+              height: 23,
+              borderRadius: 12,
+              padding: 2,
+              alignItems: connections?.issuePopup ? "flex-end" : "flex-start",
+              backgroundColor: connections?.issuePopup ? ui.c.accent : ui.c.surface2,
+            }}
+          >
+            <View style={{ width: 19, height: 19, borderRadius: 10, backgroundColor: connections?.issuePopup ? ui.c.accentFg : ui.c.muted }} />
+          </View>
+        </Pressable>
+        <Divider ui={ui} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t("PaseoPanel.74")}
+          onPress={() => void togglePriorityDots()}
+          disabled={priorityDotsBusy}
+          style={({ pressed }) => [ui.s.row, { gap: 10, paddingVertical: 4 }, pressed && ui.s.pressed]}
+        >
+          <Icon name="CircleDot" size={17} color={connections?.priorityDots ? ui.c.accent : ui.c.muted} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={[ui.s.body, { fontWeight: "600" }]}>{t("PaseoPanel.74")}</Text>
+            <Text style={ui.s.tiny}>{t("PaseoPanel.75")}</Text>
+          </View>
+          <View
+            style={{
+              width: 40,
+              height: 23,
+              borderRadius: 12,
+              padding: 2,
+              alignItems: connections?.priorityDots ? "flex-end" : "flex-start",
+              backgroundColor: connections?.priorityDots ? ui.c.accent : ui.c.surface2,
+            }}
+          >
+            <View style={{ width: 19, height: 19, borderRadius: 10, backgroundColor: connections?.priorityDots ? ui.c.accentFg : ui.c.muted }} />
           </View>
         </Pressable>
         <Divider ui={ui} />

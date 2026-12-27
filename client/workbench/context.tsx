@@ -74,6 +74,10 @@ export interface WorkbenchValue {
   hideNewButton: boolean;
   /** Agent work goes through Paseo only: hide Multica agents/squads features in the plugin UI. */
   paseoMode: boolean;
+  /** Open the issue detail in a modal over the board instead of replacing the board. */
+  issuePopup: boolean;
+  /** Show issue priority as a colored dot on cards. */
+  priorityDots: boolean;
 }
 
 const WorkbenchContext = createContext<WorkbenchValue | null>(null);
@@ -293,6 +297,8 @@ export function WorkbenchProvider({
     hideCardProject: connections?.hideCardProject === true,
     hideNewButton: connections?.hideNewButton === true,
     paseoMode: connections?.paseoMode === true,
+    issuePopup: connections?.issuePopup === true,
+    priorityDots: connections?.priorityDots === true,
   };
 
   return (

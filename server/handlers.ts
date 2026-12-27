@@ -11,6 +11,7 @@ import {
   connectionsSaveRpc,
   connectionsTestRpc,
   inboxBadgeRpc,
+  issueCommentCountsRpc,
   issueInsightsRpc,
   preferencesSaveRpc,
   workspaceSelectRpc,
@@ -298,6 +299,51 @@ export function createHandlers() {
     return promise;
   };
 
+  const commentCountCache = new Map<string, { count: number; at: number }>();
+  const COMMENT_COUNT_TTL_MS = 15_000;
+  const commentCounts = async (
+    input: RpcInput<typeof issueCommentCountsRpc>,
+  ): Promise<RpcOutput<typeof issueCommentCountsRpc>> => {
+    const server = await resolveServer();
+    const counts: Record<string, number> = {};
+    const missing: string[] = [];
+    const now = Date.now();
+    for (const id of input.issueIds) {
+      const cached = commentCountCache.get(id);
+      if (cached && now - cached.at < COMMENT_COUNT_TTL_MS) counts[id] = cached.count;
+      else missing.push(id);
+    }
+    let cursor = 0;
+    const worker = async () => {
+      while (cursor < missing.length) {
+        const id = missing[cursor++]!;
+        const result = await requestMultica({
+          server,
+          method: "GET",
+          path: `/api/issues/${id}/comments`,
+          query: { limit: 200, summary: true },
+          workspaceId: server.workspaceId,
+          allowInternal: server.allowInternal,
+          timeoutMs: 8000,
+        }).catch(() => null);
+        let count = 0;
+        if (result && result.ok) {
+          const data = result.data as unknown;
+          if (Array.isArray(data)) count = data.length;
+          else if (data && typeof data === "object") {
+            const inner = (data as Record<string, unknown>).comments;
+            if (Array.isArray(inner)) count = inner.length;
+          }
+        }
+        counts[id] = count;
+        commentCountCache.set(id, { count, at: Date.now() });
+      }
+    };
+    const workers = Math.min(4, missing.length);
+    await Promise.all(Array.from({ length: workers }, () => worker()));
+    return { counts };
+  };
+
   return {
     list: listHandler,
     save,
@@ -311,6 +357,7 @@ export function createHandlers() {
     preferences,
     inboxBadge,
     issueInsights,
+    issueCommentCounts: commentCounts,
     taskLog,
   };
 }

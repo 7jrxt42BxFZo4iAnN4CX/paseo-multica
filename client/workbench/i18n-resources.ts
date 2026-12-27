@@ -1228,7 +1228,16 @@ export const resources = {
     "65": "Issue created and sent to Paseo: {{a}}",
     "66": "Issue created but not sent to Paseo: {{a}}",
     "67": "new Paseo session",
-    "68": "main agent"
+    "68": "main agent",
+    "69": "Issue",
+    "70": "Open issue in a popup",
+    "71": "Open the issue detail in a modal window over the board.",
+    "72": "Issue popup enabled",
+    "73": "Issue popup disabled",
+    "74": "Priority as colored dots",
+    "75": "Show issue priority as a colored dot on cards.",
+    "76": "Priority dots on",
+    "77": "Priority dots off"
   }
 },
   "zh-CN": {
@@ -2459,7 +2468,16 @@ export const resources = {
     "65": "任务已创建并发送到 Paseo：{{a}}",
     "66": "任务已创建但未发送到 Paseo：{{a}}",
     "67": "新的 Paseo 会话",
-    "68": "主要代理"
+    "68": "主要代理",
+    "69": "任务",
+    "70": "在弹出窗口中打开任务",
+    "71": "在面板上方的模态窗口中打开任务详情。",
+    "72": "已启用任务弹窗",
+    "73": "已关闭任务弹窗",
+    "74": "优先级的彩色圆点显示",
+    "75": "在卡片上用彩色圆点显示任务优先级。",
+    "76": "已启用优先级圆点",
+    "77": "已关闭优先级圆点"
   }
 },
 } as const;

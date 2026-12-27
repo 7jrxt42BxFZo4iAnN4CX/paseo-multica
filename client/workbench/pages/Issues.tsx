@@ -10,6 +10,7 @@ import { IssueRow } from "../parts";
 import { WORK_VIEWS } from "../Nav";
 import { useWorkingAgents, type WorkingAgent } from "../Execution";
 import { CreateIssueModal } from "../IssueCreate";
+import { readSeenCommentCount, useCommentCounts } from "../comment-counts";
 
 // 服务端 status_category 只有 unstarted/started/done/closed 四个粗桶（backlog/todo 等同 unstarted），
 // 列按细 category 客户端切分，避免跨列重复与列内主/次查询重叠。
@@ -643,6 +644,7 @@ function IssueCard({
   columnKey,
   drag,
   dragging,
+  commentCount,
 }: {
   ui: ReturnType<typeof useUi>;
   issue: Issue;
@@ -653,8 +655,9 @@ function IssueCard({
   columnKey: string;
   drag?: DragController;
   dragging?: boolean;
+  commentCount?: number;
 }) {
-  const { hideUnassigned, hideCardProject } = useWorkbench();
+  const { hideUnassigned, hideCardProject, priorityDots } = useWorkbench();
   const dragRef = useRef(drag);
   dragRef.current = drag;
   const onPressRef = useRef(onPress);
@@ -696,6 +699,10 @@ function IssueCard({
         : priority.tone === "accent"
           ? ui.c.brand
           : ui.c.muted;
+  const seen = readSeenCommentCount(issue.id);
+  const newComments =
+    typeof commentCount === "number" && seen !== null ? Math.max(0, commentCount - seen) : 0;
+  const showComments = typeof commentCount === "number" && commentCount > 0;
   return (
     <View {...panResponder.panHandlers}>
     <Pressable
@@ -718,7 +725,14 @@ function IssueCard({
     >
       <View style={[ui.s.row, { gap: 6 }]}>
         {issue.priority && issue.priority !== "none" ? (
-          <Icon name={priority.icon} size={14} color={priorityColor} />
+          priorityDots ? (
+            <View
+              accessibilityLabel={priority.label}
+              style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: priorityColor }}
+            />
+          ) : (
+            <Icon name={priority.icon} size={14} color={priorityColor} />
+          )
         ) : null}
         <Text style={ui.s.idText}>{issue.identifier}</Text>
         <View style={ui.s.grow} />
@@ -741,7 +755,7 @@ function IssueCard({
           </Text>
         </View>
       ) : null}
-      {assignee || !hideUnassigned ? (
+      {assignee || !hideUnassigned || showComments ? (
         <View style={[ui.s.row, { gap: 6, marginTop: 8 }]}>
           {assignee ? (
             <>
@@ -750,14 +764,24 @@ function IssueCard({
                 {assignee.name}
               </Text>
             </>
-          ) : (
+          ) : !hideUnassigned ? (
             <>
               <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 1, borderColor: ui.c.border }} />
               <Text numberOfLines={1} style={[ui.s.tiny, { flex: 1 }]}>
                 {t("IssueDetail.69")}
               </Text>
             </>
-          )}
+          ) : null}
+          <View style={ui.s.grow} />
+          {showComments ? (
+            <View style={[ui.s.row, { gap: 3 }]}>
+              <Icon name="MessageSquare" size={11} color={ui.c.muted} />
+              <Text style={ui.s.tiny}>{commentCount}</Text>
+              {newComments > 0 ? (
+                <Text style={{ fontSize: 12, color: ui.c.brand, fontWeight: "600" }}>(+{newComments})</Text>
+              ) : null}
+            </View>
+          ) : null}
         </View>
       ) : null}
     </Pressable>
@@ -821,6 +845,10 @@ function BoardColumn({
         .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at)),
     [primary.items, statuses, column],
   );
+  const commentCounts = useCommentCounts(
+    items.map((issue) => issue.id),
+    `${listKey}:${column.key}`,
+  );
   const total = items.length;
   const hasMore = primary.hasMore;
   const loadMore = () => {
@@ -882,6 +910,7 @@ function BoardColumn({
               columnKey={column.key}
               drag={drag}
               dragging={draggingIssueId === issue.id}
+              commentCount={commentCounts[issue.id]}
             />
           ))
         )}
