@@ -333,6 +333,8 @@ export interface Comment {
   resolved?: boolean;
   resolved_at?: string | null;
   source_task_id?: string | null;
+  actor_source?: string | null;
+  actor_source_label?: string | null;
   attachments?: { id: string; name?: string; url?: string; size?: number }[];
 }
 

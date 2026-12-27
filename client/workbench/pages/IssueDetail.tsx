@@ -1543,6 +1543,7 @@ function CommentCard({
           {author.name}
         </Text>
         {item.author_type === "agent" ? <Tag ui={ui} label={t("AgentDetail.23")} tone="accent" /> : null}
+        {item.actor_source === "mcp" ? <Tag ui={ui} label={t("PaseoPanel.86")} tone="accent" /> : null}
         {replyToName ? (
           <Text numberOfLines={1} style={[ui.s.tiny, { flexShrink: 1 }]}>
             {t("Execution.58")} {replyToName}
