@@ -30,6 +30,98 @@ type WorkspaceAgent = {
   createdAt: string;
 };
 
+type PaseoClient = ReturnType<typeof usePaseo>;
+
+async function loadWorkspaceAgents(paseo: PaseoClient, workspaceId: string): Promise<WorkspaceAgent[]> {
+  const result = await paseo.agents.list({
+    filter: { includeArchived: false, includeBackground: false },
+    scope: "active",
+    page: { limit: 100 },
+  });
+  return result.entries
+    .map((entry) => entry.agent)
+    .filter((agent) => agent.workspaceId === workspaceId)
+    .map((agent) => ({
+      id: agent.id,
+      provider: agent.provider,
+      title: agent.title ?? null,
+      createdAt: agent.createdAt,
+    }))
+    .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+}
+
+async function sendPromptToMain(opts: {
+  paseo: PaseoClient;
+  workspaceId: string;
+  parentAgentId?: string | null;
+  issue: Issue;
+  prompt: string;
+}): Promise<{ agentId: string; title: string | null }> {
+  const agents = await loadWorkspaceAgents(opts.paseo, opts.workspaceId);
+  if (agents.length === 0) {
+    throw new Error("В этом workspace Paseo нет активного агента — создайте новую сессию");
+  }
+  const main =
+    (opts.parentAgentId ? agents.find((agent) => agent.id === opts.parentAgentId) : undefined) ?? agents[0]!;
+  const handle = opts.paseo.agents.ref(main.id);
+  await handle.send(opts.prompt, { activeTurnBehavior: "steer" });
+  try {
+    if (typeof handle.setMetadata === "function") {
+      await handle.setMetadata({ "multica.issue": opts.issue.identifier });
+    }
+  } catch {
+    // metadata is best-effort; the prompt already carries the full issue
+  }
+  return { agentId: main.id, title: main.title };
+}
+
+/** Forward a comment/reply posted in Multica to the main Paseo agent of the workspace. */
+export async function relayCommentToMain(opts: {
+  paseo: PaseoClient;
+  workspaceId: string;
+  parentAgentId?: string | null;
+  issue: Issue;
+  comment: string;
+  parentComment?: { id: string; content: string } | null;
+}): Promise<{ agentId: string; title: string | null }> {
+  const text = opts.comment.trim();
+  if (!text) return { agentId: "", title: null };
+  const parts: string[] = [];
+  parts.push(`Задача Multica ${opts.issue.identifier}: ${opts.issue.title}`);
+  const meta: string[] = [];
+  if (opts.issue.status) meta.push(`статус ${opts.issue.status}`);
+  if (opts.issue.priority && opts.issue.priority !== "none") meta.push(`приоритет ${opts.issue.priority}`);
+  if (meta.length) parts.push(`Контекст: ${meta.join(", ")}`);
+  parts.push("", "Описание:", opts.issue.description?.trim() || "(пусто)");
+  if (opts.parentComment) {
+    parts.push(
+      "",
+      "Новый ответ пользователя на комментарий в задаче:",
+      text,
+      "",
+      `Отвечает на комментарий ${opts.parentComment.id}:`,
+      opts.parentComment.content.trim().slice(0, 4000),
+      "",
+      `Ответь на этот комментарий в Multica через MCP add_comment (parent_comment_id: "${opts.parentComment.id}") и при необходимости обнови задачу через update_issue.`,
+    );
+  } else {
+    parts.push(
+      "",
+      "Новый комментарий пользователя в задаче:",
+      text,
+      "",
+      "Ответь на комментарий в Multica через MCP add_comment и при необходимости обнови задачу через update_issue.",
+    );
+  }
+  return sendPromptToMain({
+    paseo: opts.paseo,
+    workspaceId: opts.workspaceId,
+    parentAgentId: opts.parentAgentId,
+    issue: opts.issue,
+    prompt: parts.join("\n"),
+  });
+}
+
 export function PaseoIssueActions({ ui, issue }: { ui: Ui; issue: Issue }) {
   const { toast, hostWorkspaceId, hostParentAgentId } = useWorkbench();
   const paseo = usePaseo();
@@ -41,44 +133,12 @@ export function PaseoIssueActions({ ui, issue }: { ui: Ui; issue: Issue }) {
   if (!hostWorkspaceId) return null;
   const workspaceId = hostWorkspaceId;
 
-  const loadAgents = async (): Promise<WorkspaceAgent[]> => {
-    const result = await paseo.agents.list({
-      filter: { includeArchived: false, includeBackground: false },
-      scope: "active",
-      page: { limit: 100 },
-    });
-    return result.entries
-      .map((entry) => entry.agent)
-      .filter((agent) => agent.workspaceId === workspaceId)
-      .map((agent) => ({
-        id: agent.id,
-        provider: agent.provider,
-        title: agent.title ?? null,
-        createdAt: agent.createdAt,
-      }))
-      .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
-  };
-
   const sendToMain = async (prompt: string) => {
-    const agents = await loadAgents();
-    if (agents.length === 0) {
-      throw new Error("В этом workspace Paseo нет активного агента — создайте новую сессию");
-    }
-    const main =
-      (hostParentAgentId ? agents.find((agent) => agent.id === hostParentAgentId) : undefined) ?? agents[0]!;
-    const handle = paseo.agents.ref(main.id);
-    await handle.send(prompt, { activeTurnBehavior: "steer" });
-    try {
-      if (typeof handle.setMetadata === "function") {
-        await handle.setMetadata({ "multica.issue": issue.identifier });
-      }
-    } catch {
-      // metadata is best-effort; the prompt already carries the full issue
-    }
+    await sendPromptToMain({ paseo, workspaceId, parentAgentId: hostParentAgentId, issue, prompt });
   };
 
   const openNewSession = async (prompt: string) => {
-    const agents = await loadAgents();
+    const agents = await loadWorkspaceAgents(paseo, workspaceId);
     const firstProvider = agents[0]?.provider;
     const available = firstProvider ? null : await paseo.providers.listAvailable();
     const resolvedProvider = firstProvider ?? available?.providers?.find((entry) => entry.available)?.provider;

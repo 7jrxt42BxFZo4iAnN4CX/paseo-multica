@@ -136,7 +136,7 @@ export function CreateIssueModal({
   onClose(): void;
   onCreated(issue: Issue | null): void;
 }) {
-  const { theme, compact, api, statuses, workspaceId, user, bump, invalidate, toast } = useWorkbench();
+  const { theme, compact, api, statuses, workspaceId, user, bump, invalidate, toast, hideUnassigned } = useWorkbench();
   const ui = useUi(theme, compact);
   const uploadRpc = useRpc(attachmentUploadRpc);
   const attachmentsSupported = isFilePickerSupported();
@@ -274,7 +274,7 @@ export function CreateIssueModal({
       : [{ key: "todo", name: t("Issues.7"), color: "#8b8b93", id: "todo", category: "unstarted" as const }]
   ).map((entry) => ({ value: entry.key, label: statusLabel(entry), color: entry.color }));
   const assigneeOptions = [
-    { value: "", label: t("IssueDetail.69"), icon: "UserMinus" },
+    ...(hideUnassigned ? [] : [{ value: "", label: t("IssueDetail.69"), icon: "UserMinus" }]),
     ...eligibleAgents.map((agent) => ({ value: `agent:${agent.id}`, label: agent.name, icon: "Bot" })),
     ...eligibleSquads.map((squad) => ({ value: `squad:${squad.id}`, label: squad.name, icon: "Users" })),
     ...(membersQ.data ?? []).map((member) => {
@@ -620,7 +620,7 @@ export function CreateIssueModal({
               <Select
                 ui={ui}
                 value={assignee}
-                placeholder={t("IssueDetail.69")}
+                placeholder={hideUnassigned ? "" : t("IssueDetail.69")}
                 onChange={setAssignee}
                 options={assigneeOptions}
               />

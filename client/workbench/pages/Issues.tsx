@@ -81,15 +81,17 @@ function measureNode(node: View): Promise<{ x: number; y: number; width: number;
 
 export function IssuesPage({
   hideProjectChip = false,
+  embedded = false,
   projectControl,
 }: {
   hideProjectChip?: boolean;
+  embedded?: boolean;
   projectControl?: ReactNode;
 } = {}) {
   const ctx = useWorkbench();
   const { theme, compact, narrow, stacked, navCollapsed, api, statuses, bump, workspaceId, navigate, params, toast, invalidate, user } = ctx;
   const ui = useUi(theme, compact);
-  const sidebarHidden = compact || stacked || navCollapsed;
+  const sidebarHidden = embedded || compact || stacked || navCollapsed;
 
   // Drag-and-drop across board columns (web/desktop; mobile keeps status buttons in detail).
   const [drag, setDrag] = useState<DragState | null>(null);
@@ -321,8 +323,12 @@ export function IssuesPage({
           },
         ]}
       >
-        <Icon name="ListChecks" size={16} color={ui.c.muted} />
-        <Text style={{ color: ui.c.fg, fontSize: 14, fontWeight: "600" }}>{title}</Text>
+        {!embedded ? (
+          <>
+            <Icon name="ListChecks" size={16} color={ui.c.muted} />
+            <Text style={{ color: ui.c.fg, fontSize: 14, fontWeight: "600" }}>{title}</Text>
+          </>
+        ) : null}
         {activeProject && !hideProjectChip ? (
           <View
             style={[
@@ -638,6 +644,7 @@ function IssueCard({
   drag?: DragController;
   dragging?: boolean;
 }) {
+  const { hideUnassigned } = useWorkbench();
   const dragRef = useRef(drag);
   dragRef.current = drag;
   const onPressRef = useRef(onPress);
@@ -724,14 +731,23 @@ function IssueCard({
       ) : null}
       <View style={[ui.s.row, { gap: 6, marginTop: 8 }]}>
         {assignee ? (
-          <Avatar ui={ui} name={assignee.name} url={assignee.url} size={20} />
-        ) : (
-          <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 1, borderColor: ui.c.border }} />
+          <>
+            <Avatar ui={ui} name={assignee.name} url={assignee.url} size={20} />
+            <Text numberOfLines={1} style={[ui.s.tiny, { flex: 1 }]}>
+              {assignee.name}
+            </Text>
+          </>
+        ) : hideUnassigned ? null : (
+          <>
+            <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 1, borderColor: ui.c.border }} />
+            <Text numberOfLines={1} style={[ui.s.tiny, { flex: 1 }]}>
+              {t("IssueDetail.69")}
+            </Text>
+          </>
         )}
-        <Text numberOfLines={1} style={[ui.s.tiny, { flex: 1 }]}>
-          {assignee?.name ?? t("IssueDetail.69")}
+        <Text style={[ui.s.tiny, !assignee && hideUnassigned ? { marginLeft: "auto" } : null]}>
+          {relTime(issue.updated_at)}
         </Text>
-        <Text style={ui.s.tiny}>{relTime(issue.updated_at)}</Text>
       </View>
     </Pressable>
     </View>

@@ -42,6 +42,7 @@ export function SettingsPage({ initialTab }: { initialTab?: "connection" | "work
   const [busyId, setBusyId] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState<ServerView | null>(null);
   const [allowInternalBusy, setAllowInternalBusy] = useState(false);
+  const [hideUnassignedBusy, setHideUnassignedBusy] = useState(false);
 
   const afterChange = async (message?: string) => {
     await ctx.reloadBootstrap();
@@ -86,6 +87,21 @@ export function SettingsPage({ initialTab }: { initialTab?: "connection" | "work
       toast.error(errorMessage(cause));
     } finally {
       setAllowInternalBusy(false);
+    }
+  };
+
+  const toggleHideUnassigned = async () => {
+    if (!connections || hideUnassignedBusy) return;
+    setHideUnassignedBusy(true);
+    try {
+      const next = !connections.hideUnassigned;
+      await prefRpc({ hideUnassigned: next });
+      await ctx.reloadConnections();
+      toast.show(next ? "«Unassigned» скрыт" : "«Unassigned» показан", { variant: "success" });
+    } catch (cause) {
+      toast.error(errorMessage(cause));
+    } finally {
+      setHideUnassignedBusy(false);
     }
   };
 
@@ -271,6 +287,37 @@ export function SettingsPage({ initialTab }: { initialTab?: "connection" | "work
 
       {tab === "connection" ? (
       <>
+      <Card ui={ui} style={{ gap: 10 }}>
+        <Text style={ui.s.h2}>Отображение</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Скрывать Unassigned"
+          onPress={() => void toggleHideUnassigned()}
+          disabled={hideUnassignedBusy}
+          style={({ pressed }) => [ui.s.row, { gap: 10, paddingVertical: 4 }, pressed && ui.s.pressed]}
+        >
+          <Icon name="UserMinus" size={17} color={connections?.hideUnassigned ? ui.c.accent : ui.c.muted} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={[ui.s.body, { fontWeight: "600" }]}>Скрывать «Unassigned»</Text>
+            <Text style={ui.s.tiny}>
+              Не показывать подпись Unassigned у задач без исполнителя, в списких и селекторах.
+            </Text>
+          </View>
+          <View
+            style={{
+              width: 40,
+              height: 23,
+              borderRadius: 12,
+              padding: 2,
+              alignItems: connections?.hideUnassigned ? "flex-end" : "flex-start",
+              backgroundColor: connections?.hideUnassigned ? ui.c.accent : ui.c.surface2,
+            }}
+          >
+            <View style={{ width: 19, height: 19, borderRadius: 10, backgroundColor: connections?.hideUnassigned ? ui.c.accentFg : ui.c.muted }} />
+          </View>
+        </Pressable>
+      </Card>
+
       <Card ui={ui} style={{ gap: 10 }}>
         <Text style={ui.s.h2}>{t("Settings.29")}</Text>
         <Pressable

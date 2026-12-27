@@ -66,6 +66,8 @@ export interface WorkbenchValue {
   hostWorkspaceId?: string;
   /** Parent (main) agent of the hosting workspace when Paseo exposes it. */
   hostParentAgentId?: string | null;
+  /** Hide the "Unassigned" placeholder/option across cards, lists and selectors. */
+  hideUnassigned: boolean;
 }
 
 const WorkbenchContext = createContext<WorkbenchValue | null>(null);
@@ -265,6 +267,7 @@ export function WorkbenchProvider({
     invalidate,
     hostWorkspaceId,
     hostParentAgentId,
+    hideUnassigned: connections?.hideUnassigned === true,
   };
 
   return (

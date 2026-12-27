@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import { usePaseo } from "@getpaseo/plugin/client";
 import { Icon, Modal } from "@getpaseo/plugin/client/ui";
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import {
@@ -13,7 +14,7 @@ import {
 } from "react-native";
 import { Avatar, Btn, Divider, Empty, ErrorNote, Field, IconBtn, LoadingRow, Tag, enterToSend, useUi, type Ui , Select } from "../bits";
 import { MarkdownWithHtml } from "../MarkdownWithHtml";
-import { PaseoIssueActions } from "../PaseoIssueBridge";
+import { PaseoIssueActions, relayCommentToMain } from "../PaseoIssueBridge";
 import { useKeyboardInset } from "../../use-keyboard-inset";
 import { asList, asRecord, useQuery } from "../api";
 import { refreshInboxBadge } from "../badge";
@@ -52,7 +53,23 @@ const PRIORITIES = ["urgent", "high", "medium", "low", "none"] as const;
 
 export function IssueDetailPage({ issueId }: { issueId: string }) {
   const ctx = useWorkbench();
-  const { theme, compact, narrow, stacked, api, statuses, workspaceId, navigate, toast, invalidate, bump } = ctx;
+  const {
+    theme,
+    compact,
+    narrow,
+    stacked,
+    api,
+    statuses,
+    workspaceId,
+    navigate,
+    toast,
+    invalidate,
+    bump,
+    hideUnassigned,
+    hostWorkspaceId,
+    hostParentAgentId,
+  } = ctx;
+  const paseo = usePaseo();
   const ui = useUi(theme, compact);
   const key = `${workspaceId}:${bump}`;
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -274,6 +291,29 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
       closeComposer();
       insights.refresh();
       toast.show(parentId ? t("IssueDetail.12") : t("IssueDetail.13"), { variant: "success" });
+      if (hostWorkspaceId && issue) {
+        const parentComment = parentId ? (insights.comments ?? []).find((item) => item.id === parentId) : null;
+        try {
+          const relayed = await relayCommentToMain({
+            paseo,
+            workspaceId: hostWorkspaceId,
+            parentAgentId: hostParentAgentId,
+            issue,
+            comment: draft,
+            parentComment: parentComment ? { id: parentComment.id, content: parentComment.content } : null,
+          });
+          if (relayed.agentId) {
+            const who = relayed.title ? `: ${relayed.title}` : "";
+            toast.show(parentId ? `Ответ отправлен главному${who}` : `Комментарий отправлен главному${who}`, {
+              variant: "success",
+            });
+          }
+        } catch (cause) {
+          toast.error(
+            `Комментарий сохранён в Multica, но не отправлен в Paseo: ${cause instanceof Error ? cause.message : String(cause)}`,
+          );
+        }
+      }
     } else toast.error(result.error ?? t("Chat.2"));
   };
 
@@ -807,7 +847,7 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
             ui={ui}
             value={issue.assignee_id ? `${issue.assignee_type}:${issue.assignee_id}` : ""}
             disabled={busy}
-            placeholder={t("IssueDetail.69")}
+            placeholder={hideUnassigned ? "" : t("IssueDetail.69")}
             onChange={(next) => {
               if (!next) {
                 void updateIssue({ assignee_type: null, assignee_id: null }, t("IssueDetail.99"));
@@ -818,7 +858,7 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
               void updateIssue({ assignee_type: kind, assignee_id: id }, t("IssueDetail.102", { a: name ?? "" }));
             }}
             options={[
-              { value: "", label: t("IssueDetail.100"), icon: "UserMinus" },
+              ...(hideUnassigned ? [] : [{ value: "", label: t("IssueDetail.100"), icon: "UserMinus" }]),
               ...agents.map((agent) => ({ value: `agent:${agent.id}`, label: agent.name, icon: "Bot" })),
               ...members.map((member) => ({ value: `member:${member.id}`, label: member.name, icon: "User" })),
             ]}

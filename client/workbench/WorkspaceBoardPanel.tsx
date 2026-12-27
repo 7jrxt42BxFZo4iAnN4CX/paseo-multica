@@ -423,6 +423,7 @@ function PanelScaffold({
           <IssuesPage
             key={`${ctx.workspaceId}:${resolvedProject?.id ?? "all"}`}
             hideProjectChip
+            embedded
             projectControl={projectControl}
           />
         )}

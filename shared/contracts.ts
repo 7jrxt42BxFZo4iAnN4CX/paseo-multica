@@ -22,6 +22,7 @@ export const connectionsViewSchema = z.object({
   servers: z.array(serverViewSchema),
   allowInternal: z.boolean(),
   coCreateDismissed: z.boolean(),
+  hideUnassigned: z.boolean(),
   storePath: z.string(),
 });
 export type ConnectionsView = z.infer<typeof connectionsViewSchema>;
@@ -155,7 +156,11 @@ export const workspaceSelectRpc = defineRpc({
 
 export const preferencesSaveRpc = defineRpc({
   name: "connections.preferences",
-  input: z.object({ allowInternal: z.boolean().optional(), coCreateDismissed: z.boolean().optional() }),
+  input: z.object({
+    allowInternal: z.boolean().optional(),
+    coCreateDismissed: z.boolean().optional(),
+    hideUnassigned: z.boolean().optional(),
+  }),
   output: connectionsViewSchema,
 });
 
