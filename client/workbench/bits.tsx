@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
+  Modal as RNModal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -445,6 +446,70 @@ export function Card({
 
 export function Divider({ ui, style, color }: { ui: Ui; style?: StyleProp<ViewStyle>; color?: string }) {
   return <View style={[ui.s.divider, color ? { backgroundColor: color } : null, style]} />;
+}
+
+/** Centered overlay modal hosted in a React Native modal so it stays above another RNModal (e.g. the issue popup). */
+export function OverlayModal({
+  ui,
+  open,
+  onClose,
+  title,
+  icon,
+  children,
+  maxWidth = 520,
+}: {
+  ui: Ui;
+  open: boolean;
+  onClose(): void;
+  title: string;
+  icon?: ReactNode;
+  children: ReactNode;
+  maxWidth?: number;
+}) {
+  if (!open) return null;
+  return (
+    <RNModal transparent visible animationType="fade" onRequestClose={onClose}>
+      <View style={{ flex: 1, backgroundColor: ui.c.scrim, alignItems: "center", justifyContent: "center", padding: 16 }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t("Execution.32")}
+          onPress={onClose}
+          style={StyleSheet.absoluteFill}
+        />
+        <View
+          style={{
+            width: "94%",
+            maxWidth,
+            maxHeight: "88%",
+            backgroundColor: ui.c.card,
+            borderRadius: 12,
+            borderWidth: 1,
+            borderColor: ui.c.border,
+            boxShadow: ui.c.shadowLift,
+            overflow: "hidden",
+          }}
+        >
+          <View
+            style={[
+              ui.s.row,
+              {
+                gap: 8,
+                paddingHorizontal: 16,
+                paddingVertical: 12,
+                borderBottomWidth: StyleSheet.hairlineWidth,
+                borderBottomColor: ui.c.line,
+              },
+            ]}
+          >
+            {icon}
+            <Text style={[ui.s.h2, { flex: 1 }]}>{title}</Text>
+            <IconBtn ui={ui} icon="X" label={t("Execution.32")} onPress={onClose} />
+          </View>
+          <View style={{ padding: 16, gap: 12 }}>{children}</View>
+        </View>
+      </View>
+    </RNModal>
+  );
 }
 
 export function Btn({

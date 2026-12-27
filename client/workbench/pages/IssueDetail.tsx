@@ -1,6 +1,6 @@
 import { t } from "../i18n";
 import { usePaseo } from "@getpaseo/plugin/client";
-import { Icon, Modal } from "@getpaseo/plugin/client/ui";
+import { Icon } from "@getpaseo/plugin/client/ui";
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import {
   Pressable,
@@ -13,7 +13,7 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from "react-native";
-import { Avatar, Btn, Divider, Empty, ErrorNote, Field, IconBtn, LoadingRow, Tag, enterToSend, useUi, type Ui , Select } from "../bits";
+import { Avatar, Btn, Divider, Empty, ErrorNote, Field, IconBtn, LoadingRow, OverlayModal, Tag, enterToSend, useUi, type Ui , Select } from "../bits";
 import { MarkdownWithHtml } from "../MarkdownWithHtml";
 import { PaseoIssueActions, relayCommentToMain } from "../PaseoIssueBridge";
 import { markCommentsSeen, seenCommentKey, useCommentCounts } from "../comment-counts";
@@ -88,10 +88,6 @@ function IssueDetailInner({ issueId, onClose }: { issueId: string; onClose?: () 
   const paseo = usePaseo();
   const ui = useUi(theme, compact);
   const dk = density === "dense" ? 2 : density === "compact" ? 1 : 0;
-  const modalContentStyle = {
-    padding: dk === 2 ? 12 : dk === 1 ? 16 : 24,
-    gap: dk === 2 ? 8 : dk === 1 ? 10 : 16,
-  };
   const key = `${workspaceId}:${bump}`;
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [mentions, setMentions] = useState<Record<string, { id: string; name: string }[]>>({});
@@ -1270,63 +1266,62 @@ function IssueDetailInner({ issueId, onClose }: { issueId: string; onClose?: () 
         </View>
       )}
 
-      <Modal
+      <OverlayModal
+        ui={ui}
         title={t("IssueDetail.77")}
         icon={<Icon name="Tags" size={16} color={ui.c.muted} />}
         open={labelsOpen}
-        onOpenChange={setLabelsOpen}
+        onClose={() => setLabelsOpen(false)}
       >
-        <Modal.Content contentContainerStyle={modalContentStyle}>
-          <ScrollView style={{ maxHeight: 380 }} contentContainerStyle={{ gap: 2 }}>
-            {allLabelsQuery.loading && availableLabels.length === 0 ? <LoadingRow ui={ui} /> : null}
-            {!allLabelsQuery.loading && availableLabels.length === 0 ? (
-              <Empty ui={ui} icon="Tags" title={t("IssueDetail.106")} description={t("IssueDetail.107")} />
-            ) : null}
-            {availableLabels.map((label) => (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t("AgentDetail.91", { a: label.name })}
-                key={label.id}
-                disabled={busy}
-                onPress={() => void attachLabel(label)}
-                style={({ pressed }) => [ui.s.menuItem, pressed && ui.s.pressed]}
-              >
-                <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: label.color }} />
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 14, color: ui.c.fg }}>{label.name}</Text>
-                  {label.description ? <Text style={ui.s.tiny}>{label.description}</Text> : null}
-                </View>
-                <Icon name="Plus" size={14} color={ui.c.muted} />
-              </Pressable>
-            ))}
-          </ScrollView>
-        </Modal.Content>
-      </Modal>
+        <ScrollView style={{ maxHeight: 380 }} contentContainerStyle={{ gap: 2 }}>
+          {allLabelsQuery.loading && availableLabels.length === 0 ? <LoadingRow ui={ui} /> : null}
+          {!allLabelsQuery.loading && availableLabels.length === 0 ? (
+            <Empty ui={ui} icon="Tags" title={t("IssueDetail.106")} description={t("IssueDetail.107")} />
+          ) : null}
+          {availableLabels.map((label) => (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t("AgentDetail.91", { a: label.name })}
+              key={label.id}
+              disabled={busy}
+              onPress={() => void attachLabel(label)}
+              style={({ pressed }) => [ui.s.menuItem, pressed && ui.s.pressed]}
+            >
+              <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: label.color }} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 14, color: ui.c.fg }}>{label.name}</Text>
+                {label.description ? <Text style={ui.s.tiny}>{label.description}</Text> : null}
+              </View>
+              <Icon name="Plus" size={14} color={ui.c.muted} />
+            </Pressable>
+          ))}
+        </ScrollView>
+      </OverlayModal>
 
-      <Modal
+      <OverlayModal
+        ui={ui}
         title={t("IssueDetail.91")}
         icon={<Icon name="Pencil" size={16} color={ui.c.muted} />}
         open={editOpen}
-        onOpenChange={setEditOpen}
+        onClose={() => setEditOpen(false)}
+        maxWidth={640}
       >
-        <Modal.Content contentContainerStyle={modalContentStyle}>
-          <ScrollView style={{ maxHeight: 460 }} contentContainerStyle={{ gap: 12 }}>
-            <Field ui={ui} label={t("IssueDetail.110")} value={editTitle} onChangeText={setEditTitle} placeholder={t("IssueDetail.111")} />
-            <Field
-              ui={ui}
-              label={t("AgentDetail.97")}
-              value={editDescription}
-              onChangeText={setEditDescription}
-              multiline
-              placeholder={t("IssueDetail.113")}
-            />
-          </ScrollView>
-          <View style={[ui.s.row, { justifyContent: "flex-end", gap: 8, marginTop: 12 }]}>
-            <Btn ui={ui} label={t("AgentDetail.40")} onPress={() => setEditOpen(false)} />
-            <Btn ui={ui} label={t("AgentDetail.72")} tone="primary" onPress={() => void saveEdit()} />
-          </View>
-        </Modal.Content>
-      </Modal>
+        <ScrollView style={{ maxHeight: 460 }} contentContainerStyle={{ gap: 12 }}>
+          <Field ui={ui} label={t("IssueDetail.110")} value={editTitle} onChangeText={setEditTitle} placeholder={t("IssueDetail.111")} />
+          <Field
+            ui={ui}
+            label={t("AgentDetail.97")}
+            value={editDescription}
+            onChangeText={setEditDescription}
+            multiline
+            placeholder={t("IssueDetail.113")}
+          />
+        </ScrollView>
+        <View style={[ui.s.row, { justifyContent: "flex-end", gap: 8, marginTop: 12 }]}>
+          <Btn ui={ui} label={t("AgentDetail.40")} onPress={() => setEditOpen(false)} />
+          <Btn ui={ui} label={t("AgentDetail.72")} tone="primary" onPress={() => void saveEdit()} />
+        </View>
+      </OverlayModal>
 
       {confirmDelete ? (
         <RNModal transparent visible animationType="fade" onRequestClose={() => setConfirmDelete(false)}>
@@ -1391,26 +1386,24 @@ function IssueDetailInner({ issueId, onClose }: { issueId: string; onClose?: () 
         comments={comments}
         onClose={() => setRunLogId(null)}
       />
-      <Modal
+      <OverlayModal
+        ui={ui}
         title={t("Execution.6")}
         icon={<Icon name="Square" size={16} color={ui.c.danger} />}
         open={Boolean(stopTask)}
-        onOpenChange={(next) => {
-          if (!next) setStopTask(null);
-        }}
+        onClose={() => setStopTask(null)}
+        maxWidth={460}
       >
-        <Modal.Content contentContainerStyle={modalContentStyle}>
-          <View style={{ gap: 12 }}>
-            <Text style={ui.s.body}>
-              {t("IssueDetail.122")} {stopTask ? (agents.find((agent) => agent.id === stopTask.agent_id)?.name ?? t("AgentDetail.23")) : ""} {t("IssueDetail.124")}
-            </Text>
-            <View style={[ui.s.row, { justifyContent: "flex-end", gap: 8 }]}>
-              <Btn ui={ui} label={t("AgentDetail.40")} onPress={() => setStopTask(null)} />
-              <Btn ui={ui} label={t("Execution.6")} tone="danger" busy={stopBusy} onPress={() => void confirmStop()} />
-            </View>
+        <View style={{ gap: 12 }}>
+          <Text style={ui.s.body}>
+            {t("IssueDetail.122")} {stopTask ? (agents.find((agent) => agent.id === stopTask.agent_id)?.name ?? t("AgentDetail.23")) : ""} {t("IssueDetail.124")}
+          </Text>
+          <View style={[ui.s.row, { justifyContent: "flex-end", gap: 8 }]}>
+            <Btn ui={ui} label={t("AgentDetail.40")} onPress={() => setStopTask(null)} />
+            <Btn ui={ui} label={t("Execution.6")} tone="danger" busy={stopBusy} onPress={() => void confirmStop()} />
           </View>
-        </Modal.Content>
-      </Modal>
+        </View>
+      </OverlayModal>
     </View>
   );
 }

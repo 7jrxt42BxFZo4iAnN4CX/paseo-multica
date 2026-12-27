@@ -1,8 +1,8 @@
 import { usePaseo } from "@getpaseo/plugin/client";
-import { Icon, Modal } from "@getpaseo/plugin/client/ui";
+import { Icon } from "@getpaseo/plugin/client/ui";
 import { useEffect, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
-import { Btn, Select, type Ui } from "./bits";
+import { Btn, OverlayModal, Select, type Ui } from "./bits";
 import { useWorkbench } from "./context";
 import { t } from "./i18n";
 import type { Issue } from "./model";
@@ -323,80 +323,78 @@ export function PaseoIssueActions({ ui, issue }: { ui: Ui; issue: Issue }) {
       >
         <Icon name="MessageSquarePlus" size={16} color={ui.c.muted} />
       </Pressable>
-      <Modal
+      <OverlayModal
+        ui={ui}
+        open={open}
+        onClose={() => {
+          setOpen(false);
+          setError(null);
+          setNote("");
+        }}
         title={`${issue.identifier} → Paseo`}
         icon={<Icon name="Send" size={16} color={ui.c.muted} />}
-        open={open}
-        onOpenChange={(next) => {
-          setOpen(next);
-          if (!next) {
-            setError(null);
-            setNote("");
-          }
-        }}
+        maxWidth={540}
       >
-        <Modal.Content>
-          <View style={{ gap: 10, padding: 4 }}>
-            <Text style={ui.s.muted} numberOfLines={2}>
-              {issue.title}
-            </Text>
-            <Text style={ui.s.label}>{t("PaseoPanel.39")}</Text>
-            <TextInput
-              value={note}
-              onChangeText={setNote}
-              placeholder={t("PaseoPanel.40")}
-              placeholderTextColor={ui.c.faint}
-              multiline
-              style={[ui.s.input, ui.s.inputMulti, { minHeight: 90 }]}
+        <View style={{ gap: 10, padding: 4 }}>
+          <Text style={ui.s.muted} numberOfLines={2}>
+            {issue.title}
+          </Text>
+          <Text style={ui.s.label}>{t("PaseoPanel.39")}</Text>
+          <TextInput
+            value={note}
+            onChangeText={setNote}
+            placeholder={t("PaseoPanel.40")}
+            placeholderTextColor={ui.c.faint}
+            multiline
+            style={[ui.s.input, ui.s.inputMulti, { minHeight: 90 }]}
+          />
+          <Text style={ui.s.tiny}>{t("PaseoPanel.41")}</Text>
+          {error ? <Text style={{ fontSize: 12, color: ui.c.danger }}>{error}</Text> : null}
+          <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+            <Btn
+              ui={ui}
+              label={busy === "main" ? t("PaseoPanel.42") : t("PaseoPanel.43")}
+              icon="Send"
+              tone="primary"
+              disabled={Boolean(busy)}
+              onPress={() => void submit("main")}
             />
-            <Text style={ui.s.tiny}>{t("PaseoPanel.41")}</Text>
-            {error ? <Text style={{ fontSize: 12, color: ui.c.danger }}>{error}</Text> : null}
-            <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-              <Btn
-                ui={ui}
-                label={busy === "main" ? t("PaseoPanel.42") : t("PaseoPanel.43")}
-                icon="Send"
-                tone="primary"
-                disabled={Boolean(busy)}
-                onPress={() => void submit("main")}
-              />
-              <Btn
-                ui={ui}
-                label={busy === "new" ? t("PaseoPanel.11") : t("PaseoPanel.44")}
-                icon="MessageSquarePlus"
-                disabled={Boolean(busy)}
-                onPress={() => void submit("new")}
-              />
-            </View>
-            {sessions.length > 0 ? (
-              <View style={{ gap: 6 }}>
-                <Text style={ui.s.label}>{t("PaseoPanel.45")}</Text>
-                <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Select
-                      ui={ui}
-                      value={sessionId}
-                      onChange={setSessionId}
-                      searchable={false}
-                      options={sessions.map((agent) => ({
-                        value: agent.id,
-                        label: agent.title || `${agent.provider} · ${agent.id.slice(0, 8)}`,
-                        icon: "Bot",
-                      }))}
-                    />
-                  </View>
-                  <Btn
+            <Btn
+              ui={ui}
+              label={busy === "new" ? t("PaseoPanel.11") : t("PaseoPanel.44")}
+              icon="MessageSquarePlus"
+              disabled={Boolean(busy)}
+              onPress={() => void submit("new")}
+            />
+          </View>
+          {sessions.length > 0 ? (
+            <View style={{ gap: 6 }}>
+              <Text style={ui.s.label}>{t("PaseoPanel.45")}</Text>
+              <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Select
                     ui={ui}
-                    label={busy === "existing" ? t("PaseoPanel.42") : t("PaseoPanel.46")}
-                    disabled={Boolean(busy) || !sessionId}
-                    onPress={() => void submit("existing")}
+                    value={sessionId}
+                    onChange={setSessionId}
+                    searchable={false}
+                    options={sessions.map((agent) => ({
+                      value: agent.id,
+                      label: agent.title || `${agent.provider} · ${agent.id.slice(0, 8)}`,
+                      icon: "Bot",
+                    }))}
                   />
                 </View>
+                <Btn
+                  ui={ui}
+                  label={busy === "existing" ? t("PaseoPanel.42") : t("PaseoPanel.46")}
+                  disabled={Boolean(busy) || !sessionId}
+                  onPress={() => void submit("existing")}
+                />
               </View>
-            ) : null}
-          </View>
-        </Modal.Content>
-      </Modal>
+            </View>
+          ) : null}
+        </View>
+      </OverlayModal>
     </>
   );
 }
