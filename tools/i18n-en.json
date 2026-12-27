@@ -1184,5 +1184,13 @@
   "PaseoPanel.91": "Hide avatar on MCP comments",
   "PaseoPanel.92": "Do not show the user avatar picture/icon next to MCP-authored comments.",
   "PaseoPanel.93": "MCP comment avatars hidden",
-  "PaseoPanel.94": "MCP comment avatars shown"
+  "PaseoPanel.94": "MCP comment avatars shown",
+  "PaseoPanel.95": "Issue created — retry sending to Paseo",
+  "PaseoPanel.96": "selected session",
+  "Issues.153": "now",
+  "Issues.154": "{{a}}m",
+  "Issues.155": "{{a}}h",
+  "Issues.156": "{{a}}d",
+  "index.client.25": "Open Multica board for this workspace",
+  "index.client.26": "Open the Multica board for this workspace"
 }

@@ -249,13 +249,24 @@ export interface IssueInsights {
 }
 
 /** 服务端聚合 task-runs / usage / timeline / comments，避免客户端逐条查询的不稳定。 */
-export function useIssueInsights(issueId: string, bump: number, ready = true): IssueInsights & { loading: boolean; refresh: () => void } {
+export function useIssueInsights(issueId: string, bump: number, ready = true): IssueInsights & { loading: boolean; loadedFor: string | null; refresh: () => void } {
   const fetchRpc = useRpc(issueInsightsRpc);
   const fetchRef = useRef(fetchRpc);
   fetchRef.current = fetchRpc;
-  const [data, setData] = useState<IssueInsights>({ runs: [], usage: null, timeline: [], comments: [] });
+  const empty = (): IssueInsights => ({ runs: [], usage: null, timeline: [], comments: [] });
+  const [data, setData] = useState<IssueInsights>(empty);
   const [loading, setLoading] = useState(true);
+  const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
+
+  // Reset immediately when the issue changes so a previous issue's comments,
+  // runs and timeline never leak into the new detail view (and markCommentsSeen
+  // only sees data belonging to this issue).
+  useEffect(() => {
+    setData(empty());
+    setLoading(true);
+    setLoadedFor(null);
+  }, [issueId]);
 
   useEffect(() => {
     if (!issueId || !ready) return;
@@ -268,12 +279,13 @@ export function useIssueInsights(issueId: string, bump: number, ready = true): I
         const timeline = (result.timeline ?? []) as unknown as TimelineEntry[];
         const comments = (result.comments ?? []) as unknown as Comment[];
         const usage = (result.usage ?? null) as IssueUsage | null;
-        setData((prev) => ({
-          runs: runs.length > 0 ? runs : prev.runs,
-          usage: usage && Object.keys(usage).length > 0 ? usage : prev.usage,
-          timeline: timeline.length > 0 ? timeline : prev.timeline,
-          comments: comments.length > 0 ? comments : prev.comments,
-        }));
+        setData({
+          runs,
+          usage: usage && Object.keys(usage).length > 0 ? usage : null,
+          timeline,
+          comments,
+        });
+        setLoadedFor(issueId);
         setLoading(false);
       } catch {
         // 保留上一次数据，下一轮轮询自愈；退出 loading 避免永久转圈
@@ -288,7 +300,7 @@ export function useIssueInsights(issueId: string, bump: number, ready = true): I
     };
   }, [issueId, bump, tick, ready]);
 
-  return { ...data, loading, refresh: () => setTick((v) => v + 1) };
+  return { ...data, loading, loadedFor, refresh: () => setTick((v) => v + 1) };
 }
 
 function str(v: unknown): string {

@@ -74,12 +74,9 @@ const DARK: typeof LIGHT = {
 };
 
 function isDark(surface: string): boolean {
-  const hex = surface.replace("#", "");
-  if (hex.length < 6) return false;
-  const r = parseInt(hex.slice(0, 2), 16);
-  const g = parseInt(hex.slice(2, 4), 16);
-  const b = parseInt(hex.slice(4, 6), 16);
-  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 < 0.5;
+  const color = parseColor(surface);
+  if (!color) return false;
+  return (0.299 * color.r + 0.587 * color.g + 0.114 * color.b) / 255 < 0.5;
 }
 
 const CHROME_ID = "multica-chrome";

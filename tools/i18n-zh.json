@@ -1184,5 +1184,13 @@
   "PaseoPanel.91": "隐藏 MCP 评论头像",
   "PaseoPanel.92": "不在 MCP 评论旁显示用户头像图片/图标。",
   "PaseoPanel.93": "已隐藏 MCP 评论头像",
-  "PaseoPanel.94": "已显示 MCP 评论头像"
+  "PaseoPanel.94": "已显示 MCP 评论头像",
+  "PaseoPanel.95": "任务已创建 — 重试发送到 Paseo",
+  "PaseoPanel.96": "所选会话",
+  "Issues.153": "现在",
+  "Issues.154": "{{a}}分",
+  "Issues.155": "{{a}}小时",
+  "Issues.156": "{{a}}天",
+  "index.client.25": "打开此工作区的 Multica 看板",
+  "index.client.26": "打开此工作区的 Multica 看板"
 }

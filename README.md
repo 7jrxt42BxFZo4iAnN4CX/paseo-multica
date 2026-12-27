@@ -56,6 +56,18 @@ cloud (`https://api.multica.ai`) and any self-hosted Multica server.
   reply, doc editor and settings surfaces lift their input area above the soft keyboard by the
   measured keyboard height, so the composer and the row beneath it stay visible; a
   bottom-pinned transcript stays pinned while the viewport shrinks. Desktop is unchanged.
+- **Workspace board panel** — open **Multica** as a Paseo workspace panel to see the
+  Multica board matched to that workspace's project (by project name, with a manual
+  project picker and "All workspace issues" option), without leaving the chat.
+- **Paseo-only mode** — when enabled for the connected server, Multica agent features are
+  hidden; issues and comments are dispatched to Paseo agents (main agent, new session or
+  existing session) and comment replies are relayed to the workspace's main Paseo agent.
+- **Live updates & display** — issue columns/lists and the open issue refresh automatically
+  (4 s polling), cards show comment counts with new-comment deltas and optional priority
+  dots, MCP-authored comments can be signed as **Agent** with optional avatar hiding, and
+  UI density can be set to default / compact / dense.
+- **Theme** — colors follow the hosting Paseo theme (light/dark), with the built-in
+  palette as fallback.
 
 ## Setup
 

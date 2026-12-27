@@ -726,7 +726,11 @@ export const resources = {
     "54": "No issues",
     "55": "Load more {{a}} issues",
     "56": "Load more (",
-    "152": ")"
+    "152": ")",
+    "153": "now",
+    "154": "{{a}}m",
+    "155": "{{a}}h",
+    "156": "{{a}}d"
   },
   "Labels": {
     "2": "Issue labels",
@@ -986,6 +990,8 @@ export const resources = {
       "20": "debug",
       "21": "Multica connection settings",
       "24": "server",
+      "25": "Open Multica board for this workspace",
+      "26": "Open the Multica board for this workspace",
       "docs": "Docs"
     }
   },
@@ -1253,7 +1259,9 @@ export const resources = {
     "91": "Hide avatar on MCP comments",
     "92": "Do not show the user avatar picture/icon next to MCP-authored comments.",
     "93": "MCP comment avatars hidden",
-    "94": "MCP comment avatars shown"
+    "94": "MCP comment avatars shown",
+    "95": "Issue created — retry sending to Paseo",
+    "96": "selected session"
   }
 },
   "zh-CN": {
@@ -1982,7 +1990,11 @@ export const resources = {
     "54": "无任务",
     "55": "加载更多{{a}}任务",
     "56": "加载更多（",
-    "152": "）"
+    "152": "）",
+    "153": "现在",
+    "154": "{{a}}分",
+    "155": "{{a}}小时",
+    "156": "{{a}}天"
   },
   "Labels": {
     "2": "需求标签",
@@ -2242,6 +2254,8 @@ export const resources = {
       "20": "调试",
       "21": "Multica 连接设置",
       "24": "服务器",
+      "25": "打开此工作区的 Multica 看板",
+      "26": "打开此工作区的 Multica 看板",
       "docs": "知识库"
     }
   },
@@ -2509,7 +2523,9 @@ export const resources = {
     "91": "隐藏 MCP 评论头像",
     "92": "不在 MCP 评论旁显示用户头像图片/图标。",
     "93": "已隐藏 MCP 评论头像",
-    "94": "已显示 MCP 评论头像"
+    "94": "已显示 MCP 评论头像",
+    "95": "任务已创建 — 重试发送到 Paseo",
+    "96": "所选会话"
   }
 },
 } as const;

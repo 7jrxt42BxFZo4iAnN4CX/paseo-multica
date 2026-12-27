@@ -55,7 +55,7 @@ export function Shell() {
         ) : page === "issues" ? (
           <IssuesPage />
         ) : page === "issue" ? (
-          <IssueDetailPage issueId={params.id ?? ""} />
+          <IssueDetailPage key={params.id ?? ""} issueId={params.id ?? ""} />
         ) : page === "docs" ? (
           <DocsPage docId={params.id} folderId={params.folderId} edit={params.edit} />
         ) : page === "projects" ? (

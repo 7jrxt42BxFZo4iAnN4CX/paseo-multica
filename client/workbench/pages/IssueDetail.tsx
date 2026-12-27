@@ -179,9 +179,9 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
   const runs = insights.runs;
 
   useEffect(() => {
-    if (!issueId || insights.loading) return;
+    if (!issueId || insights.loading || insights.loadedFor !== issueId) return;
     markCommentsSeen(issueId, insights.comments.length);
-  }, [issueId, insights.loading, insights.comments.length]);
+  }, [issueId, insights.loading, insights.loadedFor, insights.comments.length]);
   const triggerOf = (task: ActiveTask): string | null => {
     const att = runs.find((run) => run.id === task.id)?.attribution ?? task.attribution ?? null;
     return att?.evidence?.kind === "comment" ? (att.evidence.ref_id ?? null) : null;
@@ -316,7 +316,10 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
           const foundParent = parentId
             ? (insights.comments ?? []).find((item) => item.id === parentId)
             : null;
-          const parentComment = parentId ? { id: parentId, content: foundParent?.content ?? "" } : null;
+          const parentComment =
+            parentId && foundParent?.content
+              ? { id: parentId, content: foundParent.content }
+              : null;
           try {
             const relayed = await relayCommentToMain({
               paseo,
@@ -723,9 +726,11 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
         ) : comments.length === 0 ? (
           <View style={ui.s.panel}>
             <Text style={[ui.s.tiny, { padding: 16 }]}>{t("IssueDetail.56")}</Text>
-            {activeTasks.map((task) => (
-              <RunningResponseRow key={task.id} ui={ui} task={task} agent={agentOf(task)} onOpenLog={setRunLogId} onStop={paseoMode ? undefined : setStopTask} />
-            ))}
+            {!paseoMode
+              ? activeTasks.map((task) => (
+                  <RunningResponseRow key={task.id} ui={ui} task={task} agent={agentOf(task)} onOpenLog={setRunLogId} onStop={setStopTask} />
+                ))
+              : null}
           </View>
         ) : (
           <View style={{ gap: 12 }}>
@@ -748,11 +753,11 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
                       agents={agents}
                       members={members}
                       runs={runs}
-                      onOpenRun={setRunLogId}
+                      onOpenRun={paseoMode ? undefined : setRunLogId}
                       busy={threadBusy === root.id}
                       onReply={() => openReply(root.id, root)}
                       onResolve={() => void toggleResolve(root)}
-                      runningTask={activeTasks.find((task) => triggerOf(task) === root.id) ?? null}
+                      runningTask={paseoMode ? null : activeTasks.find((task) => triggerOf(task) === root.id) ?? null}
                       onStopRun={paseoMode ? undefined : setStopTask}
                     />
                     {folded
@@ -766,12 +771,12 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
                               agents={agents}
                               members={members}
                               runs={runs}
-                              onOpenRun={setRunLogId}
+                              onOpenRun={paseoMode ? undefined : setRunLogId}
                               replyToName={commentAuthor(commentById.get(reply.parent_id ?? "") ?? null, agents, members).name}
                               busy={threadBusy === reply.id}
                               onReply={() => openReply(root.id, reply)}
                               onResolve={() => void toggleResolve(reply)}
-                              runningTask={activeTasks.find((task) => triggerOf(task) === reply.id) ?? null}
+                              runningTask={paseoMode ? null : activeTasks.find((task) => triggerOf(task) === reply.id) ?? null}
                               onStopRun={paseoMode ? undefined : setStopTask}
                             />
                           </View>
@@ -836,16 +841,18 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
                 </View>
               );
             })}
-            {activeTasks
-              .filter((task) => {
-                const tr = triggerOf(task);
-                return !tr || !commentById.has(tr);
-              })
-              .map((task) => (
-                <View key={task.id} style={[ui.s.panel, { paddingVertical: 4 }]}>
-                  <RunningResponseRow ui={ui} task={task} agent={agentOf(task)} onOpenLog={setRunLogId} onStop={paseoMode ? undefined : setStopTask} />
-                </View>
-              ))}
+            {!paseoMode
+              ? activeTasks
+                  .filter((task) => {
+                    const tr = triggerOf(task);
+                    return !tr || !commentById.has(tr);
+                  })
+                  .map((task) => (
+                    <View key={task.id} style={[ui.s.panel, { paddingVertical: 4 }]}>
+                      <RunningResponseRow ui={ui} task={task} agent={agentOf(task)} onOpenLog={setRunLogId} onStop={setStopTask} />
+                    </View>
+                  ))
+              : null}
           </View>
         )}
       </View>
@@ -1086,7 +1093,7 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
         </Text>
         <Icon name="ChevronRight" size={12} color={ui.c.faint} />
         <Text style={{ fontSize: 12, color: ui.c.fg }}>{issue.identifier}</Text>
-        {activeAgent ? <RunningChip ui={ui} agent={activeAgent} compact={compact || narrow} /> : null}
+        {activeAgent && !paseoMode ? <RunningChip ui={ui} agent={activeAgent} compact={compact || narrow} /> : null}
         <View style={ui.s.grow} />
         <PaseoIssueActions ui={ui} issue={issue} />
         <IconBtn ui={ui} icon="Pencil" label={t("IssueDetail.91")} onPress={openEdit} />
@@ -1243,7 +1250,7 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
 
       <RunsModal
         ui={ui}
-        open={runsOpen}
+        open={!paseoMode && runsOpen}
         onClose={() => setRunsOpen(false)}
         issueIdentifier={issue.identifier}
         issueTitle={issue.title}
@@ -1254,7 +1261,7 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
       />
       <RunLogModal
         ui={ui}
-        run={runLogRun}
+        run={paseoMode ? null : runLogRun}
         agents={agents}
         comments={comments}
         onClose={() => setRunLogId(null)}
@@ -1635,12 +1642,12 @@ function CommentCard({
   agents: Agent[];
   members: { id: string; name: string; avatar_url?: string | null }[];
   runs: TaskRun[];
-  onOpenRun(id: string): void;
   replyToName?: string;
   busy?: boolean;
   onReply(): void;
   onResolve(): void;
   runningTask?: TaskRun | null;
+  onOpenRun?: (id: string) => void;
   onStopRun?(task: TaskRun): void;
 }) {
   const { mcpAuthorAsAgent, hideMcpAvatar, density } = useWorkbench();
@@ -1702,7 +1709,7 @@ function CommentCard({
       ) : liveTask ? null : (
         <Text style={[ui.s.tiny, { paddingLeft: indent, fontStyle: "italic" }]}>{t("IssueDetail.145")}</Text>
       )}
-      {liveTask ? (
+      {liveTask && onOpenRun ? (
         <RunningResponseRow
           ui={ui}
           task={liveTask}
@@ -1711,7 +1718,7 @@ function CommentCard({
           onStop={onStopRun}
         />
       ) : null}
-      {sourceTask && !running ? (
+      {sourceTask && !running && onOpenRun ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t("IssueDetail.146")}

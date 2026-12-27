@@ -32,30 +32,48 @@ export type WorkspaceAgent = {
 export type PaseoClient = ReturnType<typeof usePaseo>;
 
 export async function loadWorkspaceAgents(paseo: PaseoClient, workspaceId: string): Promise<WorkspaceAgent[]> {
-  const result = await paseo.agents.list({
-    filter: { includeArchived: false, includeBackground: false },
-    scope: "active",
-    page: { limit: 100 },
-  });
-  return result.entries
-    .map((entry) => entry.agent)
-    .filter((agent) => agent.workspaceId === workspaceId)
-    .map((agent) => ({
-      id: agent.id,
-      provider: agent.provider,
-      model: agent.model ?? null,
-      providerUnavailable:
-        (agent as unknown as { providerUnavailable?: boolean }).providerUnavailable === true,
-      title: agent.title ?? null,
-      createdAt: agent.createdAt,
-    }))
-    .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+  const agents: WorkspaceAgent[] = [];
+  const seen = new Set<string>();
+  let cursor: string | undefined;
+  // Follow page cursors so workspaces with more than one page of agents still
+  // expose the main/existing sessions in the picker.
+  for (let page = 0; page < 10; page++) {
+    const result = await paseo.agents.list({
+      filter: { includeArchived: false, includeBackground: false },
+      scope: "active",
+      page: { limit: 100, ...(cursor ? { cursor } : {}) },
+    });
+    for (const entry of result.entries) {
+      const agent = entry.agent;
+      const belongs = !agent.workspaceId || agent.workspaceId === workspaceId;
+      if (!belongs || seen.has(agent.id)) continue;
+      seen.add(agent.id);
+      agents.push({
+        id: agent.id,
+        provider: agent.provider,
+        model: agent.model ?? null,
+        providerUnavailable:
+          (agent as unknown as { providerUnavailable?: boolean }).providerUnavailable === true,
+        title: agent.title ?? null,
+        createdAt: agent.createdAt,
+      });
+    }
+    const pageInfo = result.pageInfo as { hasMore?: boolean; nextCursor?: string | null } | undefined;
+    if (!pageInfo?.hasMore || !pageInfo.nextCursor) break;
+    cursor = pageInfo.nextCursor;
+  }
+  return agents.sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+}
+
+/** Paseo expects `config.provider` in "provider/model" format. */
+function providerModelSpec(provider: string, model: string): string {
+  return model.startsWith(`${provider}/`) ? model : `${provider}/${model}`;
 }
 
 /** Paseo expects `config.provider` in "provider/model" format. */
 async function resolveProviderModelSpec(paseo: PaseoClient, agents: WorkspaceAgent[]): Promise<string> {
   const fromAgent = agents.find((agent) => Boolean(agent.model) && !agent.providerUnavailable);
-  if (fromAgent?.model) return `${fromAgent.provider}/${fromAgent.model}`;
+  if (fromAgent?.model) return providerModelSpec(fromAgent.provider, fromAgent.model);
   try {
     const snapshot = await paseo.providers.snapshot();
     const entries = ((snapshot as { entries?: Array<{
@@ -67,7 +85,7 @@ async function resolveProviderModelSpec(paseo: PaseoClient, agents: WorkspaceAge
       if (!entry.provider || entry.enabled === false) continue;
       const models = (entry.models ?? []).filter((model) => model.id && model.isSelectable !== false);
       const chosen = models.find((model) => model.isDefault) ?? models[0];
-      if (chosen?.id) return `${entry.provider}/${chosen.id}`;
+      if (chosen?.id) return providerModelSpec(entry.provider, chosen.id);
     }
   } catch {
     // fall through to the error below

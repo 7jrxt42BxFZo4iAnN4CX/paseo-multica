@@ -180,10 +180,12 @@ export function WorkbenchProvider({
     };
   }, []);
 
-  const reloadConnections = useCallback(async () => {
+  const connectionsSeq = useRef(0);
+  const reloadConnections = useCallback(async (silent = false) => {
+    const ticket = ++connectionsSeq.current;
     try {
       const next = await listRpc({});
-      if (alive.current) {
+      if (alive.current && ticket === connectionsSeq.current) {
         setConnections((prev) => {
           if (!prev) return next;
           try {
@@ -194,19 +196,22 @@ export function WorkbenchProvider({
         });
       }
     } catch (cause) {
-      if (alive.current) {
+      // Polling failures stay quiet; only an explicit user action surfaces a toast.
+      if (alive.current && !silent) {
         toast.error(t("context.1", { a: errorMessage(cause) }));
       }
     }
   }, [listRpc, toast]);
 
+  const bootstrapSeq = useRef(0);
   const reloadBootstrap = useCallback(async () => {
+    const ticket = ++bootstrapSeq.current;
     setLoading(true);
     try {
       const next = await bootstrapRpcFn({});
-      if (alive.current) setRemote(next);
+      if (alive.current && ticket === bootstrapSeq.current) setRemote(next);
     } catch (cause) {
-      if (alive.current) {
+      if (alive.current && ticket === bootstrapSeq.current) {
         setRemote({
           server: null,
           user: null,
@@ -215,7 +220,7 @@ export function WorkbenchProvider({
         });
       }
     } finally {
-      if (alive.current) setLoading(false);
+      if (alive.current && ticket === bootstrapSeq.current) setLoading(false);
     }
   }, [bootstrapRpcFn]);
 
@@ -229,27 +234,56 @@ export function WorkbenchProvider({
   // Preferences are stored daemon-side; poll so toggles (or a manual edit + plugin
   // reload) reach already-mounted panels without reopening them.
   useEffect(() => {
-    const timer = setInterval(() => void reloadConnections(), 3000);
+    const timer = setInterval(() => void reloadConnections(true), 3000);
     return () => clearInterval(timer);
   }, [reloadConnections]);
 
+  // The polled connection view is the source of truth for the active server and
+  // workspace (bootstrap is a snapshot and can lag behind a settings change made
+  // in another surface). Derive the server from connections when present.
   const server = useMemo(() => {
-    if (remote?.server) return remote.server;
-    if (!connections) return null;
-    return connections.servers.find((item) => item.id === connections.activeServerId) ?? connections.servers[0] ?? null;
-  }, [remote, connections]);
+    if (connections) {
+      return (
+        connections.servers.find((item) => item.id === connections.activeServerId) ??
+        connections.servers[0] ??
+        null
+      );
+    }
+    return remote?.server ?? null;
+  }, [connections, remote]);
 
   const servers = connections?.servers ?? [];
   const workspaceId = server?.workspaceId ?? "";
 
   const invalidate = useCallback(() => setBump((value) => value + 1), []);
+  const contextSig = `${server?.id ?? ""}:${server?.workspaceId ?? ""}`;
+  const seenContext = useRef<string>("");
+
+  // When another surface switches the active server/workspace, refresh bootstrap
+  // and invalidate queries so already-open panels do not mix old members/statuses
+  // with new issues.
+  useEffect(() => {
+    if (!connections) return;
+    if (!seenContext.current) {
+      seenContext.current = contextSig;
+      return;
+    }
+    if (seenContext.current !== contextSig) {
+      seenContext.current = contextSig;
+      void reloadBootstrap();
+      invalidate();
+    }
+  }, [connections, contextSig, reloadBootstrap, invalidate]);
 
   const selectWorkspace = useCallback(
     async (nextWorkspaceId: string) => {
       if (!server) return;
       try {
         const next = await selectRpc({ serverId: server.id, workspaceId: nextWorkspaceId });
-        if (alive.current) setConnections(next);
+        if (alive.current) {
+          seenContext.current = `${server.id}:${nextWorkspaceId}`;
+          setConnections(next);
+        }
         await reloadBootstrap();
         await reloadConnections();
         invalidate();
@@ -266,7 +300,7 @@ export function WorkbenchProvider({
     api,
     "/api/issue-statuses",
     { enabled: Boolean(server), select: (data) => asList<IssueStatusEntry>(data, "statuses") },
-    `${server?.id ?? ""}:${bump}`,
+    `${server?.id ?? ""}:${server?.workspaceId ?? ""}:${bump}`,
   );
 
   const value: WorkbenchValue = {

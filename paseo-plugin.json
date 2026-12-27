@@ -1,11 +1,11 @@
 {
   "id": "multica",
   "name": "Multica",
-  "description": "Native Multica admin console in Paseo: issues, knowledge-base docs, kanban, projects, team, chat, automation, inbox, execution logs and workspace settings, with create-with-agent prompts, attachments, Markdown docs, sandboxed HTML previews for fenced html blocks, version history and anchored agent discussions, for the official cloud and self-hosted servers, plus a dismissible GitHub issue/PR co-creation banner.",
+  "description": "Native Multica admin console in Paseo: issues, knowledge-base docs, kanban, projects, team, chat, automation, inbox, execution logs and workspace settings, with create-with-agent prompts, attachments, Markdown docs, sandboxed HTML previews for fenced html blocks, version history and anchored agent discussions, for the official cloud and self-hosted servers. Adds a per-workspace Multica board panel that follows the Paseo workspace project, optional Paseo-only routing of all agent work (dispatch issues/comments to Paseo agents instead of Multica agents), live polling of issues/comments, display density and display toggles (MCP comments as “Agent”, priority dots, comment counters), plus a dismissible GitHub issue/PR co-creation banner.",
   "translations": {
     "zh-CN": {
       "name": "Multica",
-      "description": "在 Paseo 中原生复刻 Multica 管理后台：任务、知识库、看板、项目、团队、聊天、自动化、收件箱、执行日志与工作区设置，支持通过智能体创建任务与附件、Markdown 文档、HTML 代码块的安全预览、历史版本与锚定评论讨论；兼容官方云与自建 Multica 服务器，概览页带可关闭并记住状态的 GitHub 共创横幅"
+      "description": "在 Paseo 中原生复刻 Multica 管理后台：任务、知识库、看板、项目、团队、聊天、自动化、收件箱、执行日志与工作区设置，支持通过智能体创建任务与附件、Markdown 文档、HTML 代码块的安全预览、历史版本与锚定评论讨论；兼容官方云与自建 Multica 服务器。新增按 Paseo 工作区自动匹配项目的看板面板、可选的 Paseo 专用模式（将任务/评论派发给 Paseo 智能体而非 Multica 智能体）、任务与评论实时轮询、界面密度与显示选项（MCP 评论显示为“Agent”、优先级圆点、评论计数），以及可关闭的 GitHub 共创横幅"
     }
   },
   "media": [
@@ -18,6 +18,6 @@
   ],
   "icon": "assets/icon.png",
   "requirements": {
-    "paseo": ">=0.16.2"
+    "paseo": ">=0.17.0-beta.1"
   }
 }

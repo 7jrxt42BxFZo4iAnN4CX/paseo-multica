@@ -2,7 +2,7 @@ import type { PluginWorkspaceSnapshot } from "@getpaseo/plugin";
 import type { PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
 import { useWorkspace } from "@getpaseo/plugin/client";
 import { Icon, Loading, Modal } from "@getpaseo/plugin/client/ui";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Modal as RNModal, Pressable, ScrollView, Text, View } from "react-native";
 import { asList, useApi, useQuery } from "./api";
 import { Empty, ErrorNote, injectChrome, useUi } from "./bits";
@@ -96,11 +96,18 @@ export function MulticaBoardPanel(props: PluginWorkspacePanelProps) {
 
   const snapshot = useWorkspace(workspaceId);
   const api = useApi();
+  // Poll projects and key the query by the Paseo workspace: the daemon may not
+  // have bootstrapped/selected the active Multica workspace yet when the panel
+  // mounts, and a server/workspace switch in Settings must refresh the list.
   const projectsQuery = useQuery<Project[]>(
     api,
     "/api/projects",
-    { query: { limit: 50 }, select: (data) => asList<Project>(data, "projects") },
-    "panel:projects",
+    {
+      query: { limit: 200 },
+      pollMs: 5000,
+      select: (data) => asList<Project>(data, "projects"),
+    },
+    `panel:projects:${workspaceId}`,
   );
   const projects = projectsQuery.data ?? [];
   const names = useMemo(() => candidates(snapshot), [snapshot]);
@@ -114,7 +121,9 @@ export function MulticaBoardPanel(props: PluginWorkspacePanelProps) {
   const [creating, setCreating] = useState(false);
 
   // Paseo may reuse the panel component while switching workspaces: re-read this
-  // workspace tab's saved project choice and drop transient detail state.
+  // workspace tab's saved project choice and drop transient detail state. Depend
+  // on workspaceId (not the tab object identity) so host re-renders don't reset
+  // an open issue/filter.
   useEffect(() => {
     setChoice(readChoice(tab.state));
     setPage("issues");
@@ -122,7 +131,8 @@ export function MulticaBoardPanel(props: PluginWorkspacePanelProps) {
     setView("all");
     setNotice(null);
     setPickerOpen(false);
-  }, [workspaceId, tab]);
+    setCreating(false);
+  }, [workspaceId]);
 
   useEffect(() => {
     if (!notice) return;
@@ -154,9 +164,13 @@ export function MulticaBoardPanel(props: PluginWorkspacePanelProps) {
     return snapshot.projectDisplayName || baseName(snapshot.projectRootPath) || snapshot.name || "";
   }, [snapshot]);
 
+  const workspaceIdRef = useRef(workspaceId);
+  workspaceIdRef.current = workspaceId;
+
   const createProject = useCallback(async () => {
     const title = workspaceProjectName.trim();
     if (!title || creating) return;
+    const originWorkspace = workspaceIdRef.current;
     setCreating(true);
     try {
       const result = await api({
@@ -174,13 +188,13 @@ export function MulticaBoardPanel(props: PluginWorkspacePanelProps) {
           : null;
       const id = typeof created?.id === "string" ? created.id : "";
       projectsQuery.refresh();
-      if (id) {
+      if (id && workspaceIdRef.current === originWorkspace) {
         chooseProject(id);
       }
     } catch (cause) {
       setNotice(cause instanceof Error ? cause.message : String(cause));
     } finally {
-      setCreating(false);
+      if (workspaceIdRef.current === originWorkspace) setCreating(false);
     }
   }, [api, chooseProject, creating, projectsQuery, workspaceProjectName]);
 
@@ -237,7 +251,7 @@ export function MulticaBoardPanel(props: PluginWorkspacePanelProps) {
         issueId={issueId}
         notice={notice}
         projects={projects}
-        projectsLoading={projectsQuery.loading}
+        projectsLoading={projectsQuery.loading && projects.length === 0}
         projectsError={projectsQuery.error}
         choice={choice}
         resolvedProject={resolvedProject}
@@ -377,13 +391,15 @@ function PanelScaffold({
     </Pressable>
   );
 
+  const noticeBar = notice ? (
+    <View style={{ paddingHorizontal: 10, paddingVertical: 6, backgroundColor: ui.c.fill }}>
+      <Text style={{ fontSize: 12, color: ui.c.fg }}>{notice}</Text>
+    </View>
+  ) : null;
+
   return (
     <View style={{ flex: 1, backgroundColor: ui.c.canvas }}>
-      {notice ? (
-        <View style={{ paddingHorizontal: 10, paddingVertical: 6, backgroundColor: ui.c.fill }}>
-          <Text style={{ fontSize: 12, color: ui.c.fg }}>{notice}</Text>
-        </View>
-      ) : null}
+      {noticeBar}
 
       {projectMissing ? (
         <View
@@ -471,6 +487,7 @@ function PanelScaffold({
                 boxShadow: ui.c.shadowLift,
               }}
             >
+              {noticeBar}
               <IssueDetailPage key={issueId} issueId={issueId} />
             </View>
           </View>

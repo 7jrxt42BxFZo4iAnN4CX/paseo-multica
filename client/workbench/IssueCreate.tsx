@@ -188,6 +188,9 @@ export function CreateIssueModal({
   const [keepOpen, setKeepOpen] = useState(readKeepOpen);
   const [sentCount, setSentCount] = useState(0);
   const [justSent, setJustSent] = useState(false);
+  // After a successful issue POST that failed to dispatch to Paseo, retry only
+  // the dispatch instead of creating a duplicate issue.
+  const [pendingIssue, setPendingIssue] = useState<Issue | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [promptKey, setPromptKey] = useState(0);
@@ -264,7 +267,7 @@ export function CreateIssueModal({
 
   useEffect(() => {
     if (open && !wasOpen.current) {
-      setMode(initialStatus ? "manual" : "agent");
+      setMode(paseoMode && hostWorkspaceId ? "agent" : initialStatus ? "manual" : "agent");
       setPrompt("");
       setTitle("");
       setDescription("");
@@ -276,6 +279,7 @@ export function CreateIssueModal({
       setAttachments([]);
       setSentCount(0);
       setJustSent(false);
+      setPendingIssue(null);
       setBusy(false);
       setError(null);
       setPromptKey((value) => value + 1);
@@ -462,32 +466,36 @@ export function CreateIssueModal({
         .find(Boolean) ?? t("PaseoPanel.64");
       const issueTitle = firstLine.replace(/^#+\s*/, "").slice(0, 90);
       const defaultStatus = status || statuses.find((entry) => entry.key === "todo")?.key || statuses[0]?.key || "";
-      const body: Record<string, unknown> = { title: issueTitle, description: rawPrompt };
-      if (priority !== "none") body.priority = priority;
-      if (project) body.project_id = project;
-      if (due) body.due_date = due;
-      if (defaultStatus) body.status = defaultStatus;
-      if (readyAttachments.length > 0) {
-        body.attachment_ids = readyAttachments.map((item) => (item.remote as RemoteAttachment).id);
+      let issueRef = pendingIssue;
+      if (!issueRef) {
+        const body: Record<string, unknown> = { title: issueTitle, description: rawPrompt };
+        if (priority !== "none") body.priority = priority;
+        if (project) body.project_id = project;
+        if (due) body.due_date = due;
+        if (defaultStatus) body.status = defaultStatus;
+        if (readyAttachments.length > 0) {
+          body.attachment_ids = readyAttachments.map((item) => (item.remote as RemoteAttachment).id);
+        }
+        const result = await api({ method: "POST", path: "/api/issues", body });
+        if (!result.ok) {
+          setBusy(false);
+          setError(result.error ?? t("CreateIssue.errorUnknown"));
+          return;
+        }
+        const created =
+          result.data && typeof result.data === "object" ? (result.data as Issue) : null;
+        invalidate();
+        issueRef = (created && created.id
+          ? created
+          : {
+              identifier: issueTitle,
+              title: issueTitle,
+              description: rawPrompt,
+              status: defaultStatus || "todo",
+              priority,
+            }) as Issue;
+        setPendingIssue(issueRef);
       }
-      const result = await api({ method: "POST", path: "/api/issues", body });
-      if (!result.ok) {
-        setBusy(false);
-        setError(result.error ?? t("CreateIssue.errorUnknown"));
-        return;
-      }
-      const created =
-        result.data && typeof result.data === "object" ? (result.data as Issue) : null;
-      invalidate();
-      const issueRef = (created && created.id
-        ? created
-        : {
-            identifier: issueTitle,
-            title: issueTitle,
-            description: rawPrompt,
-            status: defaultStatus || "todo",
-            priority,
-          }) as Issue;
       const promptForPaseo = buildIssuePrompt(issueRef, paseoNote);
       try {
         const dispatched = await dispatchIssueToPaseo({
@@ -502,17 +510,21 @@ export function CreateIssueModal({
         const who =
           dispatched.kind === "new"
             ? t("PaseoPanel.67")
-            : dispatched.title
-              ? dispatched.title
-              : t("PaseoPanel.68");
+            : dispatched.kind === "agent"
+              ? dispatched.title || t("PaseoPanel.96")
+              : dispatched.title
+                ? dispatched.title
+                : t("PaseoPanel.68");
         toast.show(t("PaseoPanel.65", { a: who }), { variant: "success" });
       } catch (cause) {
-        toast.error(
-          t("PaseoPanel.66", { a: cause instanceof Error ? cause.message : String(cause) }),
-        );
-      } finally {
+        const message = cause instanceof Error ? cause.message : String(cause);
+        setError(message);
+        toast.error(t("PaseoPanel.66", { a: message }));
         setBusy(false);
+        return;
       }
+      setPendingIssue(null);
+      setBusy(false);
       setJustSent(true);
       setTimeout(() => setJustSent(false), 1500);
       if (keepOpen) {
@@ -522,7 +534,7 @@ export function CreateIssueModal({
         setSentCount((value) => value + 1);
         setPromptKey((value) => value + 1);
       } else {
-        onCreated(created);
+        onCreated(issueRef);
       }
       return;
     }
@@ -629,9 +641,11 @@ export function CreateIssueModal({
     ? t("CreateIssue.sending")
     : uploading
       ? t("CreateIssue.uploading")
-      : justSent
-        ? t("CreateIssue.sent")
-        : t("CreateIssue.create");
+      : pendingIssue
+        ? t("PaseoPanel.95")
+        : justSent
+          ? t("CreateIssue.sent")
+          : t("CreateIssue.create");
 
   return (
     <Modal

@@ -273,7 +273,7 @@ export default function contribute(client: PluginClientContext) {
     }),
     client.addCommandCenterItem({
       id: "multica-board-panel",
-      title: "Open Multica board for this workspace",
+      title: messages.message("index.client.25"),
       icon: { svg: MULTICA_LOGO_SVG },
       keywords: ["multica", "board", "issues", "kanban", "доска", "задачи"],
       context: "workspace",
@@ -283,7 +283,7 @@ export default function contribute(client: PluginClientContext) {
     }),
     client.addSlashCommand({
       name: "multica-board",
-      description: "Open the Multica board for this workspace",
+      description: messages.message("index.client.26"),
       argumentHint: "",
       context: "workspace",
       onSubmit({ openPanel }) {

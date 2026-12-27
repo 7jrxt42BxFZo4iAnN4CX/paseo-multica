@@ -299,8 +299,15 @@ export function createHandlers() {
     return promise;
   };
 
+  // Client polls every 4s; keep TTL slightly above that so repeated polls (and
+  // multiple panels) reuse cached counts without staleness. Keys include the
+  // server/workspace because the same issue id never mixes across workspaces.
   const commentCountCache = new Map<string, { count: number; at: number }>();
-  const COMMENT_COUNT_TTL_MS = 2_000;
+  const COMMENT_COUNT_TTL_MS = 5_000;
+  const COMMENT_COUNT_CACHE_MAX = 4_000;
+  const COMMENT_COUNT_LIMIT = 2_000;
+  const cacheKey = (serverId: string, workspaceId: string | null | undefined, issueId: string) =>
+    `${serverId}:${workspaceId ?? ""}:${issueId}`;
   const commentCounts = async (
     input: RpcInput<typeof issueCommentCountsRpc>,
   ): Promise<RpcOutput<typeof issueCommentCountsRpc>> => {
@@ -309,34 +316,55 @@ export function createHandlers() {
     const missing: string[] = [];
     const now = Date.now();
     for (const id of input.issueIds) {
-      const cached = commentCountCache.get(id);
-      if (cached && now - cached.at < COMMENT_COUNT_TTL_MS) counts[id] = cached.count;
-      else missing.push(id);
+      const key = cacheKey(server.id, server.workspaceId, id);
+      const cached = commentCountCache.get(key);
+      if (cached && now - cached.at < COMMENT_COUNT_TTL_MS) {
+        // Touch for LRU-ish eviction order.
+        commentCountCache.delete(key);
+        commentCountCache.set(key, cached);
+        counts[id] = cached.count;
+      } else missing.push(id);
     }
     let cursor = 0;
     const worker = async () => {
       while (cursor < missing.length) {
         const id = missing[cursor++]!;
+        const key = cacheKey(server.id, server.workspaceId, id);
+        const previous = commentCountCache.get(key);
         const result = await requestMultica({
           server,
           method: "GET",
           path: `/api/issues/${id}/comments`,
-          query: { limit: 200, summary: true },
+          query: { limit: COMMENT_COUNT_LIMIT, summary: true },
           workspaceId: server.workspaceId,
           allowInternal: server.allowInternal,
           timeoutMs: 8000,
         }).catch(() => null);
-        let count = 0;
-        if (result && result.ok) {
-          const data = result.data as unknown;
-          if (Array.isArray(data)) count = data.length;
-          else if (data && typeof data === "object") {
-            const inner = (data as Record<string, unknown>).comments;
-            if (Array.isArray(inner)) count = inner.length;
-          }
+        if (!result || !result.ok) {
+          // Do not cache transient failures as zero; keep the last known count
+          // if we have one so cards don't flicker between counts.
+          if (previous) counts[id] = previous.count;
+          continue;
+        }
+        const data = result.data as unknown;
+        let count: number | null = null;
+        if (Array.isArray(data)) count = data.length;
+        else if (data && typeof data === "object") {
+          const payload = data as Record<string, unknown>;
+          if (typeof payload.total === "number" && Number.isFinite(payload.total)) count = payload.total;
+          else if (Array.isArray(payload.comments)) count = payload.comments.length;
+        }
+        if (count === null) {
+          if (previous) counts[id] = previous.count;
+          continue;
         }
         counts[id] = count;
-        commentCountCache.set(id, { count, at: Date.now() });
+        commentCountCache.delete(key);
+        commentCountCache.set(key, { count, at: Date.now() });
+        if (commentCountCache.size > COMMENT_COUNT_CACHE_MAX) {
+          const oldest = commentCountCache.keys().next().value;
+          if (oldest !== undefined) commentCountCache.delete(oldest);
+        }
       }
     };
     const workers = Math.min(4, missing.length);

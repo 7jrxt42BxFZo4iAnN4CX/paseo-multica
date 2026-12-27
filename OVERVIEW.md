@@ -17,7 +17,7 @@ plugin-level override in Settings → Language can pin either language on this d
 
 ## Setup
 
-Requires Paseo 0.16.2 or later, on any operating system the Paseo daemon supports
+Requires Paseo 0.17.0-beta.1 or later, on any operating system the Paseo daemon supports
 (macOS, Linux, Windows). You need a Multica account or server and a personal access
 token; the plugin does not create accounts. Installation commands are in the README.
 
@@ -97,6 +97,28 @@ its own key, workspace and internal-route preference.
 - **Loading behavior** — paginated lists fetch 20–50 items first and prefetch the next
   page near the bottom, with a load-more button and a loaded/total footer. Endpoints
   without upstream pagination (inbox, chat) load in a single request and say so.
+- **Workspace board panel** — the plugin contributes a **Multica** workspace panel
+  (`multica-board`) to Paseo. Each Paseo workspace shows the Multica project matched to
+  its project name (or a manually chosen project / "All workspace issues"); the choice is
+  persisted per workspace panel tab. The panel embeds the board, opens issue details in a
+  native popup modal (configurable), and polls issues (4 s), open issue detail (4 s),
+  parent/children (8 s) and comment counts (4 s, daemon cache 5 s) so changes made through
+  MCP, the CLI or another client appear automatically.
+- **Paseo-only mode** — a daemon-side preference (`paseoMode`). When enabled, Multica's
+  agent/squad features are hidden (agent assignees, mentions, rerun, run logs, Team/Chat/
+  Automation/Workflows pages and command links), creating an issue through agent mode
+  first creates the Multica issue and then dispatches a prompt to a Paseo agent (main
+  agent of the hosting workspace, a new Paseo session, or an existing session), with an
+  optional extra comment for Paseo that is not saved on the issue. Comments and replies
+  posted in the plugin are relayed to the workspace's main Paseo agent as a `steer`
+  message; changing an issue's status/assignee in this mode clears Multica agent
+  assignees. Multica's own agent API is not called by the plugin in this mode.
+- **Display preferences** — daemon-side toggles in Settings → Connections → Display:
+  hide unassigned placeholders, hide project names on cards, hide the toolbar **New**
+  button, open issue detail in a popup, show priority as colored dots, render
+  MCP-authored comments (`actor_source: "mcp"`) with the author name replaced by a red
+  **Agent** label, hide the avatar on MCP comments, and UI density (`default`, `compact`,
+  `dense`). Colors follow the host Paseo theme.
 - **Co-creation banner** — the overview page shows a one-line banner inviting GitHub
   issues and pull requests. The links open github.com in the system browser only when
   clicked. Dismissing it persists `coCreateDismissed` in the daemon-side
@@ -134,6 +156,13 @@ its own key, workspace and internal-route preference.
   complete. This per-comment cap is tighter than the client's `HTML_PREVIEW_MAX_SOURCE`
   (200,000): HTML blocks inside comments must fit within the 20,000-character comment clip,
   while issue descriptions and docs rely on the 200,000-character preview limit.
+- Comment-count polling requests each issue's comments with `limit=2000&summary=true`, which
+  is the upstream bounded projection (exempt from the per-issue heavy-comment limit), and
+  caches counts in daemon memory for 5 s keyed by server + workspace + issue. Transient
+  failures are not cached as zero.
+- In Paseo-only mode, prompts to Paseo agents contain the issue identifier/title, status,
+  priority, description and the user's comment (or the Paseo-only note when creating), and
+  are sent to the local Paseo daemon only; the plugin performs no additional network calls.
 - Files selected in the create dialog are read only by the desktop/web client, sent to
   the Paseo daemon as base64, and uploaded to the configured Multica server's
   `/api/upload-file`; the plugin sends them nowhere else and does not log their contents.

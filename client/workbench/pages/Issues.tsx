@@ -102,6 +102,7 @@ export function IssuesPage({
   const rootOrigin = useRef({ x: 0, y: 0 });
   const columnNodes = useRef(new Map<string, View>());
   const columnRects = useRef<DropRect[]>([]);
+  const measurePromise = useRef<Promise<void>>(Promise.resolve());
 
   const registerColumn = useCallback((key: string, node: View | null) => {
     if (node) columnNodes.current.set(key, node);
@@ -122,15 +123,17 @@ export function IssuesPage({
         dragRef.current = next;
         setDrag(next);
         const entries = Array.from(columnNodes.current.entries());
-        void Promise.all([
+        measurePromise.current = Promise.all([
           rootRef.current ? measureNode(rootRef.current) : Promise.resolve(null),
           Promise.all(entries.map(async ([key, node]) => ({ key, rect: await measureNode(node) }))),
-        ]).then(([rootRect, measured]) => {
-          if (rootRect) rootOrigin.current = { x: rootRect.x, y: rootRect.y };
-          columnRects.current = measured
-            .filter((entry): entry is { key: string; rect: { x: number; y: number; width: number; height: number } } => Boolean(entry.rect))
-            .map((entry) => ({ key: entry.key, ...entry.rect }));
-        });
+        ])
+          .then(([rootRect, measured]) => {
+            if (rootRect) rootOrigin.current = { x: rootRect.x, y: rootRect.y };
+            columnRects.current = measured
+              .filter((entry): entry is { key: string; rect: { x: number; y: number; width: number; height: number } } => Boolean(entry.rect))
+              .map((entry) => ({ key: entry.key, ...entry.rect }));
+          })
+          .catch(() => undefined);
       },
       move(x, y) {
         const prev = dragRef.current;
@@ -144,11 +147,14 @@ export function IssuesPage({
         dragRef.current = null;
         setDrag(null);
         if (!prev) return;
-        const targetKey = hitColumn(x, y);
-        if (!targetKey || targetKey === prev.fromColumn) return;
-        const target = BOARD.find((column) => column.key === targetKey);
-        if (!target) return;
         void (async () => {
+          // Wait for the column measurement started in `start()` so a fast drag
+          // still resolves the drop target instead of silently cancelling.
+          await measurePromise.current;
+          const targetKey = hitColumn(x, y);
+          if (!targetKey || targetKey === prev.fromColumn) return;
+          const target = BOARD.find((column) => column.key === targetKey);
+          if (!target) return;
           const body: Record<string, unknown> = { status: target.status };
           if (paseoMode && (prev.issue.assignee_type === "agent" || prev.issue.assignee_type === "squad")) {
             body.assignee_type = null;
@@ -639,9 +645,16 @@ export function IssuesPage({
 }
 
 function cardTime(value?: string | null): string {
-  return relTime(value)
-    .replace(/\s+ago$/i, "")
-    .replace(/^just now$/i, "now");
+  if (!value) return "—";
+  const time = Date.parse(value);
+  if (!Number.isFinite(time)) return "—";
+  const diff = Date.now() - time;
+  if (diff < 0) return relTime(value);
+  if (diff < 60_000) return t("Issues.153");
+  if (diff < 3_600_000) return t("Issues.154", { a: Math.floor(diff / 60_000) });
+  if (diff < 86_400_000) return t("Issues.155", { a: Math.floor(diff / 3_600_000) });
+  if (diff < 7 * 86_400_000) return t("Issues.156", { a: Math.floor(diff / 86_400_000) });
+  return relTime(value);
 }
 
 function IssueCard({
@@ -747,9 +760,9 @@ function IssueCard({
         ) : null}
         <Text style={ui.s.idText}>{issue.identifier}</Text>
         <View style={ui.s.grow} />
-        <Text style={ui.s.idText}>{cardTime(issue.updated_at)}</Text>
+        <Text numberOfLines={1} style={[ui.s.idText, { flexShrink: 1 }]}>{cardTime(issue.updated_at)}</Text>
         {showComments ? (
-          <View style={[ui.s.row, { gap: 3, marginLeft: 4 }]}>
+          <View style={[ui.s.row, { gap: 3, marginLeft: 4, flexShrink: 0 }]}>
             <Icon name="MessageSquare" size={11} color={ui.c.muted} />
             <Text style={ui.s.idText}>{commentCount}</Text>
             {newComments > 0 ? (
@@ -758,9 +771,9 @@ function IssueCard({
           </View>
         ) : null}
         {running ? (
-          <View style={[ui.s.row, { gap: 4 }]}>
+          <View style={[ui.s.row, { gap: 4, flexShrink: 1, minWidth: 0 }]}>
             <ActivityIndicator size="small" color={ui.c.success} />
-            <Text style={{ fontSize: 11, fontWeight: "500", color: ui.c.success }}>{t("AgentDetail.10")}</Text>
+            <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: "500", color: ui.c.success }}>{t("AgentDetail.10")}</Text>
           </View>
         ) : null}
       </View>
