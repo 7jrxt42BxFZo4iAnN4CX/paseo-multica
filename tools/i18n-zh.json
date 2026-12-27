@@ -1173,5 +1173,7 @@
   "PaseoPanel.80": "界面密度",
   "PaseoPanel.81": "默认",
   "PaseoPanel.82": "紧凑",
-  "PaseoPanel.83": "超紧凑"
+  "PaseoPanel.83": "超紧凑",
+  "PaseoPanel.84": "发送到 Paseo 聊天的评论（不会保存到任务中）",
+  "PaseoPanel.85": "关于这个任务要做什么…"
 }

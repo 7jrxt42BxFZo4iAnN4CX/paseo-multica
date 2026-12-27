@@ -163,6 +163,7 @@ export function CreateIssueModal({
   const paseoAvailable = paseoMode && Boolean(hostWorkspaceId);
   const [paseoAgents, setPaseoAgents] = useState<WorkspaceAgent[]>([]);
   const [paseoTarget, setPaseoTarget] = useState<string>("main");
+  const [paseoNote, setPaseoNote] = useState("");
   const uploadRpc = useRpc(attachmentUploadRpc);
   const attachmentsSupported = isFilePickerSupported();
   const listKey = `${workspaceId}:${bump}`;
@@ -317,6 +318,7 @@ export function CreateIssueModal({
   useEffect(() => {
     if (!open) return;
     setPaseoTarget("main");
+    setPaseoNote("");
   }, [open, hostWorkspaceId]);
 
   useEffect(() => {
@@ -480,7 +482,7 @@ export function CreateIssueModal({
             status: defaultStatus || "todo",
             priority,
           }) as Issue;
-      const promptForPaseo = buildIssuePrompt(issueRef, "");
+      const promptForPaseo = buildIssuePrompt(issueRef, paseoNote);
       try {
         const dispatched = await dispatchIssueToPaseo({
           paseo,
@@ -509,6 +511,7 @@ export function CreateIssueModal({
       setTimeout(() => setJustSent(false), 1500);
       if (keepOpen) {
         setPrompt("");
+        setPaseoNote("");
         setAttachments([]);
         setSentCount((value) => value + 1);
         setPromptKey((value) => value + 1);
@@ -668,6 +671,17 @@ export function CreateIssueModal({
                     ]}
                   />
                   <Text style={ui.s.tiny}>{t("PaseoPanel.61")}</Text>
+                  <View style={{ gap: 6 }}>
+                    <Text style={ui.s.label}>{t("PaseoPanel.84")}</Text>
+                    <HostTextInput
+                      value={paseoNote}
+                      onChangeText={setPaseoNote}
+                      multiline
+                      placeholder={t("PaseoPanel.85")}
+                      placeholderTextColor={ui.c.faint}
+                      style={[ui.s.input, ui.s.inputMulti, { minHeight: 70 }]}
+                    />
+                  </View>
                 </View>
               ) : (
                 <>

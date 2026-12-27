@@ -1242,7 +1242,9 @@ export const resources = {
     "80": "Interface density",
     "81": "Default",
     "82": "Compact",
-    "83": "Dense"
+    "83": "Dense",
+    "84": "Comment for the Paseo chat (not saved on the issue)",
+    "85": "What to do on this issue…"
   }
 },
   "zh-CN": {
@@ -2487,7 +2489,9 @@ export const resources = {
     "80": "界面密度",
     "81": "默认",
     "82": "紧凑",
-    "83": "超紧凑"
+    "83": "超紧凑",
+    "84": "发送到 Paseo 聊天的评论（不会保存到任务中）",
+    "85": "关于这个任务要做什么…"
   }
 },
 } as const;

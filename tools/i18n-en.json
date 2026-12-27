@@ -1173,5 +1173,7 @@
   "PaseoPanel.80": "Interface density",
   "PaseoPanel.81": "Default",
   "PaseoPanel.82": "Compact",
-  "PaseoPanel.83": "Dense"
+  "PaseoPanel.83": "Dense",
+  "PaseoPanel.84": "Comment for the Paseo chat (not saved on the issue)",
+  "PaseoPanel.85": "What to do on this issue…"
 }
