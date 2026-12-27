@@ -1168,5 +1168,10 @@
   "PaseoPanel.74": "优先级的彩色圆点显示",
   "PaseoPanel.75": "在卡片上用彩色圆点显示任务优先级。",
   "PaseoPanel.76": "已启用优先级圆点",
-  "PaseoPanel.77": "已关闭优先级圆点"
+  "PaseoPanel.77": "已关闭优先级圆点",
+  "PaseoPanel.78": "所选 Paseo 会话在此工作区中不活动",
+  "PaseoPanel.80": "界面密度",
+  "PaseoPanel.81": "默认",
+  "PaseoPanel.82": "紧凑",
+  "PaseoPanel.83": "超紧凑"
 }

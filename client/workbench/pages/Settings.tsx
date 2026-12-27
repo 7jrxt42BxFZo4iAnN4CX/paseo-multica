@@ -48,6 +48,7 @@ export function SettingsPage({ initialTab }: { initialTab?: "connection" | "work
   const [paseoModeBusy, setPaseoModeBusy] = useState(false);
   const [issuePopupBusy, setIssuePopupBusy] = useState(false);
   const [priorityDotsBusy, setPriorityDotsBusy] = useState(false);
+  const [changeDensityBusy, setChangeDensityBusy] = useState(false);
 
   const afterChange = async (message?: string) => {
     await ctx.reloadBootstrap();
@@ -152,6 +153,20 @@ export function SettingsPage({ initialTab }: { initialTab?: "connection" | "work
       toast.error(errorMessage(cause));
     } finally {
       setIssuePopupBusy(false);
+    }
+  };
+
+  const changeDensity = async (next: string) => {
+    if (!connections || changeDensityBusy) return;
+    if (next !== "default" && next !== "compact" && next !== "dense") return;
+    setChangeDensityBusy(true);
+    try {
+      await prefRpc({ uiDensity: next });
+      await ctx.reloadConnections();
+    } catch (cause) {
+      toast.error(errorMessage(cause));
+    } finally {
+      setChangeDensityBusy(false);
     }
   };
 
@@ -369,6 +384,22 @@ export function SettingsPage({ initialTab }: { initialTab?: "connection" | "work
       <>
       <Card ui={ui} style={{ gap: 10 }}>
         <Text style={ui.s.h2}>{t("PaseoPanel.20")}</Text>
+        <View style={{ gap: 6 }}>
+          <Text style={ui.s.label}>{t("PaseoPanel.80")}</Text>
+          <Select
+            ui={ui}
+            value={connections?.uiDensity ?? "default"}
+            disabled={changeDensityBusy}
+            searchable={false}
+            onChange={(next) => void changeDensity(next)}
+            options={[
+              { value: "default", label: t("PaseoPanel.81") },
+              { value: "compact", label: t("PaseoPanel.82") },
+              { value: "dense", label: t("PaseoPanel.83") },
+            ]}
+          />
+        </View>
+        <Divider ui={ui} />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t("PaseoPanel.21")}

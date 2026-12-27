@@ -90,8 +90,9 @@ export function IssuesPage({
   projectControl?: ReactNode;
 } = {}) {
   const ctx = useWorkbench();
-  const { theme, compact, narrow, stacked, navCollapsed, api, statuses, bump, workspaceId, navigate, params, toast, invalidate, user, hideNewButton } = ctx;
+  const { theme, compact, narrow, stacked, navCollapsed, api, statuses, bump, workspaceId, navigate, params, toast, invalidate, user, hideNewButton, paseoMode, density } = ctx;
   const ui = useUi(theme, compact);
+  const dense = density === "dense" ? 2 : density === "compact" ? 1 : 0;
   const sidebarHidden = embedded || compact || stacked || navCollapsed;
 
   // Drag-and-drop across board columns (web/desktop; mobile keeps status buttons in detail).
@@ -148,10 +149,15 @@ export function IssuesPage({
         const target = BOARD.find((column) => column.key === targetKey);
         if (!target) return;
         void (async () => {
+          const body: Record<string, unknown> = { status: target.status };
+          if (paseoMode && (prev.issue.assignee_type === "agent" || prev.issue.assignee_type === "squad")) {
+            body.assignee_type = null;
+            body.assignee_id = null;
+          }
           const result = await api({
             method: "PUT",
             path: `/api/issues/${prev.issue.id}`,
-            body: { status: target.status },
+            body,
           });
           if (result.ok) {
             toast.show(`${prev.issue.identifier} → ${t(target.label)}`, { variant: "success" });
@@ -166,7 +172,7 @@ export function IssuesPage({
         setDrag(null);
       },
     }),
-    [api, hitColumn, invalidate, toast],
+    [api, hitColumn, invalidate, paseoMode, toast],
   );
 
   const view = params.view ?? "all";
@@ -174,16 +180,16 @@ export function IssuesPage({
   const [mode, setMode] = useState<"board" | "list">(compact ? "list" : "board");
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
-  const [createOpen, setCreateOpen] = useState(params.create === "1");
+  const [createOpen, setCreateOpen] = useState(params.create === "1" && !hideNewButton);
   const [createStatus, setCreateStatus] = useState<string | undefined>();
   const [filterOpen, setFilterOpen] = useState(false);
 
   useEffect(() => {
-    if (params.create === "1") {
+    if (params.create === "1" && !hideNewButton) {
       setCreateStatus(undefined);
       setCreateOpen(true);
     }
-  }, [params.create]);
+  }, [params.create, hideNewButton]);
 
   useEffect(() => {
     const timer = setTimeout(() => setSearch(query.trim()), 300);
@@ -314,9 +320,9 @@ export function IssuesPage({
           ui.s.row,
           {
             gap: 8,
-            paddingHorizontal: compact ? 12 : 16,
-            minHeight: 48,
-            paddingVertical: 8,
+            paddingHorizontal: compact ? (dense ? 8 : 10) : dense === 2 ? 8 : dense === 1 ? 12 : 16,
+            minHeight: dense === 2 ? 36 : dense === 1 ? 40 : 48,
+            paddingVertical: dense === 2 ? 3 : dense === 1 ? 5 : 8,
             flexWrap: "wrap",
             borderBottomWidth: StyleSheet.hairlineWidth,
             borderBottomColor: ui.c.line,
@@ -465,7 +471,11 @@ export function IssuesPage({
       ) : mode === "board" ? (
         <ScrollView
           horizontal
-          contentContainerStyle={{ flexGrow: 1, gap: narrow ? 12 : 16, padding: compact || narrow ? 12 : 16 }}
+          contentContainerStyle={{
+            flexGrow: 1,
+            gap: dense === 2 ? 6 : dense === 1 ? 8 : narrow ? 12 : 16,
+            padding: dense === 2 ? 6 : dense === 1 ? 8 : compact || narrow ? 12 : 16,
+          }}
         >
           {visibleColumns.map((column) => (
             <BoardColumn
@@ -657,7 +667,8 @@ function IssueCard({
   dragging?: boolean;
   commentCount?: number;
 }) {
-  const { hideUnassigned, hideCardProject, priorityDots } = useWorkbench();
+  const { hideUnassigned, hideCardProject, priorityDots, density } = useWorkbench();
+  const dk = density === "dense" ? 2 : density === "compact" ? 1 : 0;
   const dragRef = useRef(drag);
   dragRef.current = drag;
   const onPressRef = useRef(onPress);
@@ -711,8 +722,8 @@ function IssueCard({
       onPress={() => onPressRef.current()}
       style={({ pressed }) => [
         {
-          paddingVertical: 12,
-          paddingHorizontal: 10,
+          paddingVertical: dk === 2 ? 6 : dk === 1 ? 8 : 12,
+          paddingHorizontal: dk === 2 ? 7 : dk === 1 ? 8 : 10,
           borderRadius: 8,
           borderWidth: 1,
           borderColor: running ? `${ui.c.success}66` : ui.c.border,
@@ -753,7 +764,16 @@ function IssueCard({
           </View>
         ) : null}
       </View>
-      <Text numberOfLines={2} style={{ fontSize: 14, lineHeight: 21, fontWeight: "500", color: ui.c.fg, marginTop: 4 }}>
+      <Text
+        numberOfLines={2}
+        style={{
+          fontSize: dk === 2 ? 13 : dk === 1 ? 13.5 : 14,
+          lineHeight: dk === 2 ? 17 : dk === 1 ? 19 : 21,
+          fontWeight: "500",
+          color: ui.c.fg,
+          marginTop: dk ? 2 : 4,
+        }}
+      >
         {issue.title}
       </Text>
       {project && !hideCardProject ? (
@@ -765,7 +785,7 @@ function IssueCard({
         </View>
       ) : null}
       {assignee || !hideUnassigned ? (
-        <View style={[ui.s.row, { gap: 6, marginTop: 8 }]}>
+        <View style={[ui.s.row, { gap: 6, marginTop: dk === 2 ? 4 : dk === 1 ? 6 : 8 }]}>
           {assignee ? (
             <>
               <Avatar ui={ui} name={assignee.name} url={assignee.url} size={20} />
@@ -823,7 +843,8 @@ function BoardColumn({
   draggingIssueId?: string | null;
   drag?: DragController;
 }) {
-  const { api } = useWorkbench();
+  const { api, density } = useWorkbench();
+  const dk = density === "dense" ? 2 : density === "compact" ? 1 : 0;
   const primary = usePagedQuery<Issue>(
     api,
     "/api/issues",
@@ -864,10 +885,10 @@ function BoardColumn({
         backgroundColor: dropActive ? `${ui.c.accent}1f` : `${ui.c.fill}66`,
         borderWidth: 2,
         borderColor: dropActive ? ui.c.accent : "transparent",
-        padding: 6,
+        padding: dk === 2 ? 4 : 6,
       }}
     >
-      <View style={[ui.s.row, { gap: 6, height: 28, paddingHorizontal: 6, marginBottom: 8 }]}>
+      <View style={[ui.s.row, { gap: 6, height: dk === 2 ? 22 : dk === 1 ? 25 : 28, paddingHorizontal: 6, marginBottom: dk === 2 ? 4 : dk === 1 ? 6 : 8 }]}>
         <Icon name={column.icon} size={12} color={ui.c.muted} />
         <Text style={{ fontSize: 13, fontWeight: "500", color: ui.c.fg }}>{t(column.label)}</Text>
         <Text style={{ fontSize: 12, color: ui.c.muted }}>{total}</Text>
@@ -883,7 +904,7 @@ function BoardColumn({
       </View>
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingBottom: 8, gap: 8 }}
+        contentContainerStyle={{ paddingBottom: dk === 2 ? 4 : 8, gap: dk === 2 ? 5 : dk === 1 ? 6 : 8 }}
         showsVerticalScrollIndicator={false}
         onScroll={(e) => {
           if (nearBottom(e, 160)) loadMore();

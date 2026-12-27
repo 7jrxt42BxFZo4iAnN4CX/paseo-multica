@@ -17,6 +17,9 @@ export const serverViewSchema = z.object({
 });
 export type ServerView = z.infer<typeof serverViewSchema>;
 
+export const uiDensitySchema = z.enum(["default", "compact", "dense"]);
+export type UiDensity = z.infer<typeof uiDensitySchema>;
+
 export const connectionsViewSchema = z.object({
   activeServerId: z.string().nullable(),
   servers: z.array(serverViewSchema),
@@ -28,6 +31,7 @@ export const connectionsViewSchema = z.object({
   paseoMode: z.boolean(),
   issuePopup: z.boolean(),
   priorityDots: z.boolean(),
+  uiDensity: uiDensitySchema,
   storePath: z.string(),
 });
 export type ConnectionsView = z.infer<typeof connectionsViewSchema>;
@@ -170,6 +174,7 @@ export const preferencesSaveRpc = defineRpc({
     paseoMode: z.boolean().optional(),
     issuePopup: z.boolean().optional(),
     priorityDots: z.boolean().optional(),
+    uiDensity: uiDensitySchema.optional(),
   }),
   output: connectionsViewSchema,
 });

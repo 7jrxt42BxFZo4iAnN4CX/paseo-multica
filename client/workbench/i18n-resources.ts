@@ -1237,7 +1237,12 @@ export const resources = {
     "74": "Priority as colored dots",
     "75": "Show issue priority as a colored dot on cards.",
     "76": "Priority dots on",
-    "77": "Priority dots off"
+    "77": "Priority dots off",
+    "78": "The selected Paseo session is not active in this workspace",
+    "80": "Interface density",
+    "81": "Default",
+    "82": "Compact",
+    "83": "Dense"
   }
 },
   "zh-CN": {
@@ -2477,7 +2482,12 @@ export const resources = {
     "74": "优先级的彩色圆点显示",
     "75": "在卡片上用彩色圆点显示任务优先级。",
     "76": "已启用优先级圆点",
-    "77": "已关闭优先级圆点"
+    "77": "已关闭优先级圆点",
+    "78": "所选 Paseo 会话在此工作区中不活动",
+    "80": "界面密度",
+    "81": "默认",
+    "82": "紧凑",
+    "83": "超紧凑"
   }
 },
 } as const;

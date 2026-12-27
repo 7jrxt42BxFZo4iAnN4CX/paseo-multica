@@ -181,8 +181,9 @@ export function RailNav({ onWorkspacePicker }: { onWorkspacePicker(): void }) {
 const SIDEBAR_PAGES: PageKey[] = ["issues", "issue", "docs", "team", "autopilot", "settings"];
 
 export function SectionSidebar() {
-  const { compact, stacked, narrow, navCollapsed, page } = useWorkbench();
+  const { compact, stacked, narrow, navCollapsed, page, paseoMode } = useWorkbench();
   if (compact || stacked || navCollapsed || !SIDEBAR_PAGES.includes(page)) return null;
+  if (paseoMode && PASEO_HIDDEN_PAGES.includes(page)) return null;
   return (
     <View style={{ width: narrow ? 196 : 224 }}>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 8, paddingTop: 10, paddingBottom: 24 }}>

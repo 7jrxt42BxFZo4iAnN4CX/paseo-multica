@@ -808,7 +808,7 @@ function DocCommentsDrawer({
   bodyElement(): { contains(node: unknown): boolean; textContent?: string | null } | null | undefined;
 }) {
   const ctx = useWorkbench();
-  const { api, workspaceId, invalidate, user, toast } = ctx;
+  const { api, workspaceId, invalidate, user, toast, paseoMode } = ctx;
   const actors = useActors();
   const comments = useQuery<DocComment[]>(
     api,
@@ -899,6 +899,7 @@ function DocCommentsDrawer({
   };
 
   const cancelRun = async (run: DocTaskRun) => {
+    if (paseoMode) return;
     setBusy(run.id);
     const result = await api({ method: "POST", path: `/api/tasks/${run.id}/cancel` });
     setBusy(null);
@@ -989,7 +990,7 @@ function DocCommentsDrawer({
                 <Text style={[ui.s.tiny, { color: run.status === "failed" ? ui.c.danger : run.status === "completed" ? ui.c.success : ui.c.accent }]}>
                   {run.error || run.failure_reason || runStatusLabel(run.status)}
                 </Text>
-                {run.can_cancel ? (
+                {run.can_cancel && !paseoMode ? (
                   <Btn ui={ui} label={t("Docs.80")} busy={busy === run.id} onPress={() => setStopRun(run)} />
                 ) : null}
               </View>
@@ -1010,6 +1011,7 @@ function DocCommentsDrawer({
                 busy={busy === "send"}
                 error={error}
                 mentionOpen={mentionOpen}
+                allowMentions={!paseoMode}
                 agents={actors.agents}
                 onMention={() => setMentionOpen((open) => !open)}
                 onPickAgent={(agent) => {
@@ -1036,6 +1038,7 @@ function DocCommentsDrawer({
               busy={busy === "send"}
               error={error}
               mentionOpen={mentionOpen}
+              allowMentions={!paseoMode}
               agents={actors.agents}
               onMention={() => setMentionOpen((open) => !open)}
               onPickAgent={(agent) => {
@@ -1078,7 +1081,7 @@ function DocCommentsDrawer({
       <Modal
         title={t("Docs.80")}
         icon={<Icon name="Square" size={16} color={ui.c.warning} />}
-        open={Boolean(stopRun)}
+        open={Boolean(stopRun) && !paseoMode}
         onOpenChange={(next) => { if (!next) setStopRun(null); }}
       >
         <Modal.Content>
@@ -1155,6 +1158,7 @@ function CommentComposer({
   busy,
   error,
   mentionOpen,
+  allowMentions = true,
   agents,
   onMention,
   onPickAgent,
@@ -1167,6 +1171,7 @@ function CommentComposer({
   busy: boolean;
   error: string | null;
   mentionOpen: boolean;
+  allowMentions?: boolean;
   agents: Agent[];
   onMention(): void;
   onPickAgent(agent: Agent): void;
@@ -1175,7 +1180,7 @@ function CommentComposer({
 }) {
   return (
     <View style={{ gap: 4 }}>
-      {mentionOpen ? (
+      {allowMentions && mentionOpen ? (
         <ScrollView style={{ maxHeight: 150, borderWidth: 1, borderColor: ui.c.border, borderRadius: 8 }}>
           {agents.length === 0 ? <Text style={[ui.s.tiny, { padding: 8 }]}>{t("AgentDetail.23")}</Text> : null}
           {agents.map((agent) => (
@@ -1207,7 +1212,9 @@ function CommentComposer({
       />
       {error ? <Text style={{ color: ui.c.danger, fontSize: 11.5 }}>{error}</Text> : null}
       <View style={[ui.s.row, { gap: 4 }]}>
-        <IconBtn ui={ui} icon="AtSign" label={t("Docs.67")} onPress={onMention} color={mentionOpen ? ui.c.brand : ui.c.muted} />
+        {allowMentions ? (
+          <IconBtn ui={ui} icon="AtSign" label={t("Docs.67")} onPress={onMention} color={mentionOpen ? ui.c.brand : ui.c.muted} />
+        ) : null}
         <View style={ui.s.grow} />
         <Btn ui={ui} label={t("Docs.15")} onPress={onCancel} />
         <Btn ui={ui} label={t("Docs.68")} icon="Send" tone="primary" busy={busy} disabled={!text.trim()} onPress={onSend} />

@@ -3,7 +3,7 @@ import type { PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
 import { useWorkspace } from "@getpaseo/plugin/client";
 import { Icon, Loading, Modal } from "@getpaseo/plugin/client/ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
+import { Modal as RNModal, Pressable, ScrollView, Text, View } from "react-native";
 import { asList, useApi, useQuery } from "./api";
 import { Empty, ErrorNote, injectChrome, useUi } from "./bits";
 import { WorkbenchProvider, useWorkbench, type PageKey } from "./context";
@@ -301,7 +301,6 @@ function PanelScaffold({
 }) {
   const ctx = useWorkbench();
   const ui = useUi(theme, compact);
-  const { height: windowHeight } = useWindowDimensions();
 
   useEffect(() => {
     injectChrome(ui.c.dark, ui.c.scrollThumb, ui.c.scrollThumbHover);
@@ -437,20 +436,40 @@ function PanelScaffold({
       </View>
 
       {ctx.issuePopup && page === "issue" && issueId ? (
-        <Modal
-          title={t("PaseoPanel.69")}
-          icon={<Icon name="SquarePen" size={16} color={ui.c.muted} />}
-          open
-          onOpenChange={(next) => {
-            if (!next) onCloseIssue();
-          }}
-        >
-          <Modal.Content>
-            <View style={{ height: Math.max(360, Math.min(760, windowHeight * 0.78)) }}>
+        <RNModal transparent visible animationType="fade" onRequestClose={onCloseIssue}>
+          <View
+            style={{
+              flex: 1,
+              backgroundColor: ui.c.scrim,
+              alignItems: "center",
+              justifyContent: "center",
+              padding: compact ? 8 : 20,
+            }}
+          >
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t("PaseoPanel.69")}
+              onPress={onCloseIssue}
+              style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+            />
+            <View
+              style={{
+                width: "94%",
+                maxWidth: 1180,
+                height: "88%",
+                maxHeight: 940,
+                backgroundColor: ui.c.canvas,
+                borderRadius: 14,
+                borderWidth: 1,
+                borderColor: ui.c.border,
+                overflow: "hidden",
+                boxShadow: ui.c.shadowLift,
+              }}
+            >
               <IssueDetailPage key={issueId} issueId={issueId} />
             </View>
-          </Modal.Content>
-        </Modal>
+          </View>
+        </RNModal>
       ) : null}
 
       <Modal

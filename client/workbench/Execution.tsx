@@ -66,7 +66,7 @@ export function RunningResponseRow({
   task: TaskRun;
   agent: Agent | null;
   onOpenLog(id: string): void;
-  onStop(task: TaskRun): void;
+  onStop?(task: TaskRun): void;
 }) {
   const logRpc = useRpc(taskLogRpc);
   const logRef = useRef(logRpc);
@@ -143,7 +143,9 @@ export function RunningResponseRow({
         <Text style={ui.s.tiny}>{fmtDuration(runDurationMs(task))}</Text>
         <Icon name="ChevronRight" size={12} color={ui.c.faint} />
       </Pressable>
-      <IconBtn ui={ui} icon="Square" label={t("Execution.6")} onPress={() => onStop(task)} />
+      {onStop ? (
+        <IconBtn ui={ui} icon="Square" label={t("Execution.6")} onPress={() => onStop(task)} />
+      ) : null}
     </View>
   );
 }

@@ -248,8 +248,12 @@ export function CreateIssueModal({
 
   useEffect(() => {
     if (!open) return;
+    if (paseoMode) {
+      setActor(null);
+      return;
+    }
     setActor((current) => (current && resolveActor(current) ? current : seedActor()));
-  }, [open, resolveActor, seedActor]);
+  }, [open, paseoMode, resolveActor, seedActor]);
 
   useEffect(() => {
     if (open && !wasOpen.current) {
@@ -311,11 +315,22 @@ export function CreateIssueModal({
   ];
 
   useEffect(() => {
+    if (!open) return;
+    setPaseoTarget("main");
+  }, [open, hostWorkspaceId]);
+
+  useEffect(() => {
     if (!open || !paseoMode || !hostWorkspaceId) return;
     let alive = true;
     void loadWorkspaceAgents(paseo, hostWorkspaceId)
       .then((agents) => {
-        if (alive) setPaseoAgents(agents);
+        if (!alive) return;
+        setPaseoAgents(agents);
+        setPaseoTarget((current) =>
+          current === "main" || current === "new" || agents.some((agent) => agent.id === current)
+            ? current
+            : "main",
+        );
       })
       .catch(() => {
         if (alive) setPaseoAgents([]);
@@ -332,7 +347,13 @@ export function CreateIssueModal({
   const switchToManual = () => {
     setMode("manual");
     if (!description.trim() && prompt.trim()) setDescription(prompt);
-    if (actor) setAssignee(`${actor.type}:${actor.id}`);
+    if (paseoMode) {
+      setAssignee((current) =>
+        current.startsWith("agent:") || current.startsWith("squad:") ? "" : current,
+      );
+    } else if (actor) {
+      setAssignee(`${actor.type}:${actor.id}`);
+    }
     if (!status) setStatus(initialStatus ?? statuses[0]?.key ?? "todo");
     setError(null);
   };
@@ -340,8 +361,10 @@ export function CreateIssueModal({
   const switchToAgent = () => {
     setMode("agent");
     if (!prompt.trim()) setPrompt(description.trim() || title.trim());
-    const parsed = parseActorValue(assignee);
-    if (parsed) setActor(parsed);
+    if (!paseoMode) {
+      const parsed = parseActorValue(assignee);
+      if (parsed) setActor(parsed);
+    }
     setError(null);
   };
 
@@ -440,8 +463,8 @@ export function CreateIssueModal({
         body.attachment_ids = readyAttachments.map((item) => (item.remote as RemoteAttachment).id);
       }
       const result = await api({ method: "POST", path: "/api/issues", body });
-      setBusy(false);
       if (!result.ok) {
+        setBusy(false);
         setError(result.error ?? t("CreateIssue.errorUnknown"));
         return;
       }
@@ -479,6 +502,8 @@ export function CreateIssueModal({
         toast.error(
           t("PaseoPanel.66", { a: cause instanceof Error ? cause.message : String(cause) }),
         );
+      } finally {
+        setBusy(false);
       }
       setJustSent(true);
       setTimeout(() => setJustSent(false), 1500);
@@ -547,7 +572,7 @@ export function CreateIssueModal({
     if (due) body.due_date = due;
     if (assignee) {
       const [kind, id] = assignee.split(":");
-      if (kind && id) {
+      if (kind && id && (!paseoMode || kind === "member")) {
         body.assignee_type = kind;
         body.assignee_id = id;
       }

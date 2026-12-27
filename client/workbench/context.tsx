@@ -13,6 +13,7 @@ import {
   type RemoteUser,
   type RemoteWorkspace,
   type ServerView,
+  type UiDensity,
 } from "../../shared/contracts";
 import { asList, useApi, useQuery, type ApiFn } from "./api";
 import type { IssueStatusEntry } from "./model";
@@ -78,6 +79,8 @@ export interface WorkbenchValue {
   issuePopup: boolean;
   /** Show issue priority as a colored dot on cards. */
   priorityDots: boolean;
+  /** UI density: default (unchanged), compact or dense. */
+  density: UiDensity;
 }
 
 const WorkbenchContext = createContext<WorkbenchValue | null>(null);
@@ -299,6 +302,7 @@ export function WorkbenchProvider({
     paseoMode: connections?.paseoMode === true,
     issuePopup: connections?.issuePopup === true,
     priorityDots: connections?.priorityDots === true,
+    density: connections?.uiDensity ?? "default",
   };
 
   return (

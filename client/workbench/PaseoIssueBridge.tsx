@@ -27,6 +27,8 @@ export function buildIssuePrompt(issue: Issue, note: string): string {
 export type WorkspaceAgent = {
   id: string;
   provider: string;
+  model: string | null;
+  providerUnavailable: boolean;
   title: string | null;
   createdAt: string;
 };
@@ -45,10 +47,36 @@ export async function loadWorkspaceAgents(paseo: PaseoClient, workspaceId: strin
     .map((agent) => ({
       id: agent.id,
       provider: agent.provider,
+      model: agent.model ?? null,
+      providerUnavailable:
+        (agent as unknown as { providerUnavailable?: boolean }).providerUnavailable === true,
       title: agent.title ?? null,
       createdAt: agent.createdAt,
     }))
     .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+}
+
+/** Paseo expects `config.provider` in "provider/model" format. */
+async function resolveProviderModelSpec(paseo: PaseoClient, agents: WorkspaceAgent[]): Promise<string> {
+  const fromAgent = agents.find((agent) => Boolean(agent.model) && !agent.providerUnavailable);
+  if (fromAgent?.model) return `${fromAgent.provider}/${fromAgent.model}`;
+  try {
+    const snapshot = await paseo.providers.snapshot();
+    const entries = ((snapshot as { entries?: Array<{
+      provider?: string;
+      enabled?: boolean;
+      models?: Array<{ id?: string; isDefault?: boolean; isSelectable?: boolean }>;
+    }> }).entries ?? []);
+    for (const entry of entries) {
+      if (!entry.provider || entry.enabled === false) continue;
+      const models = (entry.models ?? []).filter((model) => model.id && model.isSelectable !== false);
+      const chosen = models.find((model) => model.isDefault) ?? models[0];
+      if (chosen?.id) return `${entry.provider}/${chosen.id}`;
+    }
+  } catch {
+    // fall through to the error below
+  }
+  throw new Error(t("PaseoPanel.52"));
 }
 
 async function sendPromptToMain(opts: {
@@ -103,12 +131,9 @@ export async function dispatchIssueToPaseo(opts: {
   }
   if (opts.target === "new") {
     const agents = await loadWorkspaceAgents(opts.paseo, opts.workspaceId);
-    const firstProvider = agents[0]?.provider;
-    const available = firstProvider ? null : await opts.paseo.providers.listAvailable();
-    const provider = firstProvider ?? available?.providers?.find((entry) => entry.available)?.provider;
-    if (!provider) throw new Error(t("PaseoPanel.52"));
+    const providerSpec = await resolveProviderModelSpec(opts.paseo, agents);
     const handle = await opts.paseo.workspaces.ref(opts.workspaceId).agents.create({
-      config: { provider },
+      config: { provider: providerSpec },
       prompt: opts.prompt,
       title: opts.title ?? `${opts.issue.identifier} · ${opts.issue.title}`.slice(0, 120),
       metadata: { "multica.issue": opts.issue.identifier },
@@ -116,6 +141,9 @@ export async function dispatchIssueToPaseo(opts: {
     return { kind: "new", agentId: handle.id, title: opts.title ?? opts.issue.title };
   }
   const agentId = opts.target;
+  const agents = await loadWorkspaceAgents(opts.paseo, opts.workspaceId);
+  const found = agents.find((agent) => agent.id === agentId);
+  if (!found) throw new Error(t("PaseoPanel.78"));
   const handle = opts.paseo.agents.ref(agentId);
   await handle.send(opts.prompt, { activeTurnBehavior: "steer" });
   try {
@@ -125,9 +153,7 @@ export async function dispatchIssueToPaseo(opts: {
   } catch {
     // metadata is best-effort
   }
-  const agents = await loadWorkspaceAgents(opts.paseo, opts.workspaceId);
-  const found = agents.find((agent) => agent.id === agentId);
-  return { kind: "agent", agentId, title: found?.title ?? null };
+  return { kind: "agent", agentId, title: found.title };
 }
 
 /** Forward a comment/reply posted in Multica to the main Paseo agent of the workspace. */
@@ -178,7 +204,7 @@ export async function relayCommentToMain(opts: {
 }
 
 export function PaseoIssueActions({ ui, issue }: { ui: Ui; issue: Issue }) {
-  const { toast, hostWorkspaceId, hostParentAgentId } = useWorkbench();
+  const { toast, hostWorkspaceId, hostParentAgentId, paseoMode } = useWorkbench();
   const paseo = usePaseo();
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
@@ -208,7 +234,7 @@ export function PaseoIssueActions({ ui, issue }: { ui: Ui; issue: Issue }) {
     };
   }, [open, paseo, workspaceId]);
 
-  if (!hostWorkspaceId) return null;
+  if (!paseoMode || !hostWorkspaceId) return null;
 
   const sendToMain = async (prompt: string) => {
     await sendPromptToMain({ paseo, workspaceId, parentAgentId: hostParentAgentId, issue, prompt });
@@ -216,14 +242,9 @@ export function PaseoIssueActions({ ui, issue }: { ui: Ui; issue: Issue }) {
 
   const openNewSession = async (prompt: string) => {
     const agents = await loadWorkspaceAgents(paseo, workspaceId);
-    const firstProvider = agents[0]?.provider;
-    const available = firstProvider ? null : await paseo.providers.listAvailable();
-    const resolvedProvider = firstProvider ?? available?.providers?.find((entry) => entry.available)?.provider;
-    if (!resolvedProvider) {
-      throw new Error(t("PaseoPanel.52"));
-    }
+    const providerSpec = await resolveProviderModelSpec(paseo, agents);
     await paseo.workspaces.ref(workspaceId).agents.create({
-      config: { provider: resolvedProvider },
+      config: { provider: providerSpec },
       prompt,
       title: `${issue.identifier} · ${issue.title}`.slice(0, 120),
       metadata: { "multica.issue": issue.identifier },
@@ -294,7 +315,10 @@ export function PaseoIssueActions({ ui, issue }: { ui: Ui; issue: Issue }) {
         open={open}
         onOpenChange={(next) => {
           setOpen(next);
-          if (!next) setError(null);
+          if (!next) {
+            setError(null);
+            setNote("");
+          }
         }}
       >
         <Modal.Content>

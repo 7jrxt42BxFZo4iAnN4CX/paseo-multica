@@ -70,7 +70,10 @@ export function useCommentCounts(issueIds: string[], version: number | string): 
       return;
     }
     let alive = true;
+    let inFlight = false;
     const load = async () => {
+      if (inFlight) return;
+      inFlight = true;
       const ids = key.split(",");
       const merged: Record<string, number> = {};
       try {
@@ -86,12 +89,16 @@ export function useCommentCounts(issueIds: string[], version: number | string): 
           return merged;
         });
       } catch {
-        // keep previous counts; the next invalidation retries
+        // keep previous counts; the next poll retries
+      } finally {
+        inFlight = false;
       }
     };
     void load();
+    const timer = setInterval(() => void load(), 6000);
     return () => {
       alive = false;
+      clearInterval(timer);
     };
   }, [key, version]);
 

@@ -1168,5 +1168,10 @@
   "PaseoPanel.74": "Priority as colored dots",
   "PaseoPanel.75": "Show issue priority as a colored dot on cards.",
   "PaseoPanel.76": "Priority dots on",
-  "PaseoPanel.77": "Priority dots off"
+  "PaseoPanel.77": "Priority dots off",
+  "PaseoPanel.78": "The selected Paseo session is not active in this workspace",
+  "PaseoPanel.80": "Interface density",
+  "PaseoPanel.81": "Default",
+  "PaseoPanel.82": "Compact",
+  "PaseoPanel.83": "Dense"
 }

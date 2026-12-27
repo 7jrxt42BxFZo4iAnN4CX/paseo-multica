@@ -2,7 +2,7 @@ import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import path from "node:path";
 import os from "node:os";
-import type { ConnectionsView, SaveConnectionInput, ServerView } from "../shared/contracts";
+import type { ConnectionsView, SaveConnectionInput, ServerView, UiDensity } from "../shared/contracts";
 import { OFFICIAL_BASE_URL } from "../shared/contracts";
 import { normalizeBaseUrl } from "./multica";
 
@@ -28,6 +28,7 @@ interface StoredState {
   paseoMode: boolean;
   issuePopup: boolean;
   priorityDots: boolean;
+  uiDensity: UiDensity;
   servers: StoredServer[];
 }
 
@@ -67,7 +68,7 @@ function seedState(): StoredState {
     createdAt: now,
     updatedAt: now,
   };
-  return { version: 1, activeServerId: server.id, allowInternal: false, coCreateDismissed: false, hideUnassigned: false, hideCardProject: false, hideNewButton: false, paseoMode: false, issuePopup: false, priorityDots: false, servers: [server] };
+  return { version: 1, activeServerId: server.id, allowInternal: false, coCreateDismissed: false, hideUnassigned: false, hideCardProject: false, hideNewButton: false, paseoMode: false, issuePopup: false, priorityDots: false, uiDensity: "default", servers: [server] };
 }
 
 function coerceState(raw: unknown): StoredState {
@@ -104,6 +105,8 @@ function coerceState(raw: unknown): StoredState {
     paseoMode: input.paseoMode === true,
     issuePopup: input.issuePopup === true,
     priorityDots: input.priorityDots === true,
+    uiDensity:
+      input.uiDensity === "compact" || input.uiDensity === "dense" ? input.uiDensity : "default",
     servers,
   };
 }
@@ -165,6 +168,7 @@ function view(state: StoredState): ConnectionsView {
     paseoMode: state.paseoMode,
     issuePopup: state.issuePopup,
     priorityDots: state.priorityDots,
+    uiDensity: state.uiDensity,
     storePath: storeFile,
   };
 }
@@ -280,6 +284,7 @@ export async function savePreferences(input: {
   paseoMode?: boolean;
   issuePopup?: boolean;
   priorityDots?: boolean;
+  uiDensity?: UiDensity;
 }): Promise<ConnectionsView> {
   return mutate((state) => {
     if (typeof input.allowInternal === "boolean") state.allowInternal = input.allowInternal;
@@ -290,6 +295,9 @@ export async function savePreferences(input: {
     if (typeof input.paseoMode === "boolean") state.paseoMode = input.paseoMode;
     if (typeof input.issuePopup === "boolean") state.issuePopup = input.issuePopup;
     if (typeof input.priorityDots === "boolean") state.priorityDots = input.priorityDots;
+    if (input.uiDensity === "default" || input.uiDensity === "compact" || input.uiDensity === "dense") {
+      state.uiDensity = input.uiDensity;
+    }
     return view(state);
   });
 }

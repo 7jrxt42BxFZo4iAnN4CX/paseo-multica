@@ -15,6 +15,7 @@ import {
 } from "react-native";
 import type { NativeScrollEvent, NativeSyntheticEvent, StyleProp, TextStyle, ViewStyle } from "react-native";
 import { pickTextColor } from "./model";
+import { useWorkbench } from "./context";
 
 export type Tone = "default" | "accent" | "success" | "warning" | "danger" | "muted";
 
@@ -249,8 +250,10 @@ export function injectChrome(dark: boolean, thumb?: string, thumbHover?: string)
 }
 
 export function useUi(theme: PluginTheme, compact: boolean) {
+  const density = useWorkbench().density;
   return useMemo(() => {
     const { tokens: t, dark, accentFg } = themeTokens(theme);
+    const d = density === "dense" ? 2 : density === "compact" ? 1 : 0;
     const styles = StyleSheet.create({
       card: {
         backgroundColor: t.card,
@@ -259,7 +262,7 @@ export function useUi(theme: PluginTheme, compact: boolean) {
         borderRadius: 12,
         boxShadow: t.shadow,
       },
-      cardPad: { padding: compact ? 12 : 16 },
+      cardPad: { padding: compact ? 12 : d === 2 ? 8 : d === 1 ? 11 : 16 },
       panel: {
         backgroundColor: t.card,
         borderColor: t.border,
@@ -279,10 +282,10 @@ export function useUi(theme: PluginTheme, compact: boolean) {
       menuItem: {
         flexDirection: "row",
         alignItems: "center",
-        gap: 10,
-        minHeight: 32,
-        paddingHorizontal: 8,
-        paddingVertical: 6,
+        gap: d ? 7 : 10,
+        minHeight: d ? 27 : 32,
+        paddingHorizontal: d ? 6 : 8,
+        paddingVertical: d ? 3 : 6,
         borderRadius: 6,
       },
       row: { flexDirection: "row", alignItems: "center" },
@@ -293,14 +296,14 @@ export function useUi(theme: PluginTheme, compact: boolean) {
       gap8: { gap: 8 },
       gap12: { gap: 12 },
       gap16: { gap: 16 },
-      title: { color: t.fg, fontSize: 20, fontWeight: "600", letterSpacing: -0.2 },
-      h2: { color: t.fg, fontSize: 14, fontWeight: "600" },
-      h3: { color: t.fg, fontSize: 13, fontWeight: "600" },
-      sectionHead: { color: t.fg, fontSize: 13, fontWeight: "500" },
-      body: { color: t.fg, fontSize: 14, lineHeight: 20 },
-      muted: { color: t.muted, fontSize: 13 },
-      tiny: { color: t.muted, fontSize: 12 },
-      idText: { color: t.muted, fontSize: 12 },
+      title: { color: t.fg, fontSize: d === 2 ? 17 : d === 1 ? 18 : 20, fontWeight: "600", letterSpacing: -0.2 },
+      h2: { color: t.fg, fontSize: d ? 13 : 14, fontWeight: "600" },
+      h3: { color: t.fg, fontSize: d ? 12.5 : 13, fontWeight: "600" },
+      sectionHead: { color: t.fg, fontSize: d ? 12.5 : 13, fontWeight: "500" },
+      body: { color: t.fg, fontSize: d === 2 ? 13 : d === 1 ? 13.5 : 14, lineHeight: d === 2 ? 18 : d === 1 ? 19 : 20 },
+      muted: { color: t.muted, fontSize: d === 2 ? 12 : d === 1 ? 12.5 : 13 },
+      tiny: { color: t.muted, fontSize: d === 2 ? 11 : d === 1 ? 11.5 : 12 },
+      idText: { color: t.muted, fontSize: d === 2 ? 11 : d === 1 ? 11.5 : 12 },
       mono: { color: t.fg, fontSize: 12, fontFamily: "Menlo" },
       label: { color: t.muted, fontSize: 12, fontWeight: "500" },
       press: { borderRadius: 8 },
@@ -311,46 +314,46 @@ export function useUi(theme: PluginTheme, compact: boolean) {
         borderColor: t.border,
         borderWidth: 1,
         borderRadius: 8,
-        paddingHorizontal: 11,
-        paddingVertical: 8,
+        paddingHorizontal: d ? 8 : 11,
+        paddingVertical: d ? 5 : 8,
         color: t.fg,
-        fontSize: 14,
-        minHeight: 32,
+        fontSize: d ? 13 : 14,
+        minHeight: d === 2 ? 26 : d === 1 ? 28 : 32,
       },
       inputMulti: { minHeight: 110, textAlignVertical: "top", paddingTop: 10 },
       inputCode: { fontFamily: "Menlo", fontSize: 12 },
       chip: {
         flexDirection: "row",
         alignItems: "center",
-        gap: 6,
-        paddingHorizontal: 10,
-        paddingVertical: 5,
+        gap: d ? 4 : 6,
+        paddingHorizontal: d ? 7 : 10,
+        paddingVertical: d ? 3 : 5,
         borderRadius: 8,
         borderWidth: 1,
         borderColor: "transparent",
         backgroundColor: t.fill,
       },
       chipActive: { backgroundColor: t.card, borderColor: t.border, boxShadow: t.shadow },
-      chipText: { color: t.muted, fontSize: 13, fontWeight: "500" },
+      chipText: { color: t.muted, fontSize: d ? 12 : 13, fontWeight: "500" },
       chipTextActive: { color: t.fg, fontWeight: "600" },
       btn: {
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "center",
-        gap: 6,
-        paddingHorizontal: 10,
-        paddingVertical: 6,
+        gap: d ? 4 : 6,
+        paddingHorizontal: d ? 7 : 10,
+        paddingVertical: d ? 3 : 6,
         borderRadius: 8,
         borderWidth: 1,
         borderColor: t.border,
         backgroundColor: t.card,
-        minHeight: 32,
+        minHeight: d === 2 ? 26 : d === 1 ? 28 : 32,
       },
       btnPrimary: { backgroundColor: t.primary, borderColor: t.primary },
       btnDanger: { backgroundColor: "transparent", borderColor: t.danger },
       btnGhost: { backgroundColor: "transparent", borderColor: "transparent" },
       btnDisabled: { opacity: 0.45 },
-      btnText: { color: t.fg, fontSize: 13, fontWeight: "500" },
+      btnText: { color: t.fg, fontSize: d ? 12 : 13, fontWeight: "500" },
       btnTextPrimary: { color: t.primaryFg },
       btnTextDanger: { color: t.danger },
       iconBtn: { padding: 6, borderRadius: 6 },
@@ -372,10 +375,10 @@ export function useUi(theme: PluginTheme, compact: boolean) {
       listRow: {
         flexDirection: "row",
         alignItems: "center",
-        gap: 10,
-        minHeight: 32,
-        paddingVertical: 6,
-        paddingHorizontal: 12,
+        gap: d ? 7 : 10,
+        minHeight: d ? 27 : 32,
+        paddingVertical: d ? 3 : 6,
+        paddingHorizontal: d ? 8 : 12,
         borderRadius: 6,
       },
       hoverSurface: { backgroundColor: t.fill },
@@ -383,11 +386,11 @@ export function useUi(theme: PluginTheme, compact: boolean) {
       navItem: {
         flexDirection: "row",
         alignItems: "center",
-        gap: 10,
-        paddingHorizontal: 12,
-        paddingVertical: 6,
+        gap: d ? 7 : 10,
+        paddingHorizontal: d ? 8 : 12,
+        paddingVertical: d ? 3 : 6,
         borderRadius: 8,
-        minHeight: 32,
+        minHeight: d ? 27 : 32,
       },
       navActive: { backgroundColor: t.fillStrong },
       navText: { color: t.muted, fontSize: 14, fontWeight: "400" },
@@ -423,8 +426,8 @@ export function useUi(theme: PluginTheme, compact: boolean) {
       surface1: t.card,
       surface2: t.fill,
     };
-    return { c: palette, s: styles, compact };
-  }, [theme, compact]);
+    return { c: palette, s: styles, compact, density };
+  }, [theme, compact, density]);
 }
 
 export type Ui = ReturnType<typeof useUi>;

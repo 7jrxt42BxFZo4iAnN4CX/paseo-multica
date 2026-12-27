@@ -68,6 +68,7 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
     bump,
     hideUnassigned,
     paseoMode,
+    density,
     hostWorkspaceId,
     hostParentAgentId,
   } = ctx;
@@ -77,6 +78,7 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [mentions, setMentions] = useState<Record<string, { id: string; name: string }[]>>({});
   const [sendingKey, setSendingKey] = useState<string | null>(null);
+  const sendingRef = useRef(false);
   const [mentionFor, setMentionFor] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
@@ -179,7 +181,7 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
   const [openActivity, setOpenActivity] = useState<Record<string, boolean>>({});
 
   const confirmStop = async () => {
-    if (!stopTask) return;
+    if (!stopTask || paseoMode) return;
     setStopBusy(true);
     const result = await api({ method: "POST", path: `/api/tasks/${stopTask.id}/cancel` });
     setStopBusy(false);
@@ -280,48 +282,59 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
   };
 
   const sendComment = async (key: string, parentId: string | null) => {
-    if (!issue) return;
+    if (!issue || sendingRef.current) return;
     const draft = (drafts[key] ?? "").trim();
     if (!draft) return;
     const content = (mentions[key] ?? []).reduce(
       (text, item) => text.split(`@${item.name}`).join(`[@${item.name}](mention://agent/${item.id})`),
       draft,
     );
+    sendingRef.current = true;
     setSendingKey(key);
-    const body: Record<string, unknown> = { content };
-    if (parentId) body.parent_id = parentId;
-    const result = await api({ method: "POST", path: `/api/issues/${issue.id}/comments`, body });
-    setSendingKey(null);
-    if (result.ok) {
-      setDrafts((prev) => ({ ...prev, [key]: "" }));
-      setMentions((prev) => ({ ...prev, [key]: [] }));
-      closeComposer();
-      insights.refresh();
-      toast.show(parentId ? t("IssueDetail.12") : t("IssueDetail.13"), { variant: "success" });
-      if (hostWorkspaceId && issue) {
-        const parentComment = parentId ? (insights.comments ?? []).find((item) => item.id === parentId) : null;
-        try {
-          const relayed = await relayCommentToMain({
-            paseo,
-            workspaceId: hostWorkspaceId,
-            parentAgentId: hostParentAgentId,
-            issue,
-            comment: draft,
-            parentComment: parentComment ? { id: parentComment.id, content: parentComment.content } : null,
-          });
-          if (relayed.agentId) {
-            const who = relayed.title ? `: ${relayed.title}` : "";
-            toast.show(t(parentId ? "PaseoPanel.53" : "PaseoPanel.54", { a: who }), {
-              variant: "success",
+    try {
+      const body: Record<string, unknown> = { content };
+      if (parentId) body.parent_id = parentId;
+      const result = await api({ method: "POST", path: `/api/issues/${issue.id}/comments`, body });
+      if (result.ok) {
+        setDrafts((prev) => ({ ...prev, [key]: "" }));
+        setMentions((prev) => ({ ...prev, [key]: [] }));
+        closeComposer();
+        insights.refresh();
+        invalidate();
+        toast.show(parentId ? t("IssueDetail.12") : t("IssueDetail.13"), { variant: "success" });
+        if (paseoMode && hostWorkspaceId && issue) {
+          const foundParent = parentId
+            ? (insights.comments ?? []).find((item) => item.id === parentId)
+            : null;
+          const parentComment = parentId ? { id: parentId, content: foundParent?.content ?? "" } : null;
+          try {
+            const relayed = await relayCommentToMain({
+              paseo,
+              workspaceId: hostWorkspaceId,
+              parentAgentId: hostParentAgentId,
+              issue,
+              comment: draft,
+              parentComment,
             });
+            if (relayed.agentId) {
+              const who = relayed.title ? `: ${relayed.title}` : "";
+              toast.show(t(parentId ? "PaseoPanel.53" : "PaseoPanel.54", { a: who }), {
+                variant: "success",
+              });
+            }
+          } catch (cause) {
+            toast.error(
+              t("PaseoPanel.55", { a: cause instanceof Error ? cause.message : String(cause) }),
+            );
           }
-        } catch (cause) {
-          toast.error(
-            t("PaseoPanel.55", { a: cause instanceof Error ? cause.message : String(cause) }),
-          );
         }
+      } else {
+        toast.error(result.error ?? t("Chat.2"));
       }
-    } else toast.error(result.error ?? t("Chat.2"));
+    } finally {
+      sendingRef.current = false;
+      setSendingKey(null);
+    }
   };
 
   const insertMention = (agent: Agent) => {
@@ -500,7 +513,20 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
     </View>
   );
 
-  const pad = compact || stacked ? 16 : narrow ? 20 : 28;
+  const pad =
+    density === "dense"
+      ? compact || stacked
+        ? 10
+        : 12
+      : density === "compact"
+        ? compact || stacked
+          ? 12
+          : 16
+        : compact || stacked
+          ? 16
+          : narrow
+            ? 20
+            : 28;
   const half = `${ui.c.line}80`;
   const hasNew = newCount > 0 && !scrollState.atBottom;
   const jumpButton = scrollState.canScroll ? (
@@ -681,7 +707,7 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
           <View style={ui.s.panel}>
             <Text style={[ui.s.tiny, { padding: 16 }]}>{t("IssueDetail.56")}</Text>
             {activeTasks.map((task) => (
-              <RunningResponseRow key={task.id} ui={ui} task={task} agent={agentOf(task)} onOpenLog={setRunLogId} onStop={setStopTask} />
+              <RunningResponseRow key={task.id} ui={ui} task={task} agent={agentOf(task)} onOpenLog={setRunLogId} onStop={paseoMode ? undefined : setStopTask} />
             ))}
           </View>
         ) : (
@@ -710,7 +736,7 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
                       onReply={() => openReply(root.id, root)}
                       onResolve={() => void toggleResolve(root)}
                       runningTask={activeTasks.find((task) => triggerOf(task) === root.id) ?? null}
-                      onStopRun={setStopTask}
+                      onStopRun={paseoMode ? undefined : setStopTask}
                     />
                     {folded
                       ? null
@@ -729,7 +755,7 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
                               onReply={() => openReply(root.id, reply)}
                               onResolve={() => void toggleResolve(reply)}
                               runningTask={activeTasks.find((task) => triggerOf(task) === reply.id) ?? null}
-                              onStopRun={setStopTask}
+                              onStopRun={paseoMode ? undefined : setStopTask}
                             />
                           </View>
                         ))}
@@ -800,7 +826,7 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
               })
               .map((task) => (
                 <View key={task.id} style={[ui.s.panel, { paddingVertical: 4 }]}>
-                  <RunningResponseRow ui={ui} task={task} agent={agentOf(task)} onOpenLog={setRunLogId} onStop={setStopTask} />
+                  <RunningResponseRow ui={ui} task={task} agent={agentOf(task)} onOpenLog={setRunLogId} onStop={paseoMode ? undefined : setStopTask} />
                 </View>
               ))}
           </View>
@@ -835,7 +861,14 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
             ui={ui}
             value={issue.status}
             disabled={busy}
-            onChange={(next) => void updateIssue({ status: next }, t("IssueDetail.96"))}
+            onChange={(next) => {
+              const body: Record<string, unknown> = { status: next };
+              if (paseoMode && (issue.assignee_type === "agent" || issue.assignee_type === "squad")) {
+                body.assignee_type = null;
+                body.assignee_id = null;
+              }
+              void updateIssue(body, t("IssueDetail.96"));
+            }}
             options={statuses.map((entry) => ({ value: entry.key, label: statusLabel(entry), color: entry.color }))}
           />
         </View>
@@ -1495,7 +1528,7 @@ function CommentCard({
   onReply(): void;
   onResolve(): void;
   runningTask?: TaskRun | null;
-  onStopRun(task: TaskRun): void;
+  onStopRun?(task: TaskRun): void;
 }) {
   const author = commentAuthor(item, agents, members);
   const resolved = Boolean(item.resolved_at);

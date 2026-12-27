@@ -300,7 +300,7 @@ export function createHandlers() {
   };
 
   const commentCountCache = new Map<string, { count: number; at: number }>();
-  const COMMENT_COUNT_TTL_MS = 15_000;
+  const COMMENT_COUNT_TTL_MS = 3_000;
   const commentCounts = async (
     input: RpcInput<typeof issueCommentCountsRpc>,
   ): Promise<RpcOutput<typeof issueCommentCountsRpc>> => {
