@@ -27,8 +27,8 @@ export function Shell() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    injectChrome(ui.c.dark);
-  }, [ui.c.dark]);
+    injectChrome(ui.c.dark, ui.c.scrollThumb, ui.c.scrollThumbHover);
+  }, [ui.c.dark, ui.c.scrollThumb, ui.c.scrollThumbHover]);
 
   const switchWorkspace = async (id: string) => {
     setPickerOpen(false);

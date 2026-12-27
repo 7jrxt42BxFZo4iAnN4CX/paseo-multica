@@ -685,7 +685,7 @@ export function CreateIssueModal({
                     alignItems: keepOpen ? "flex-end" : "flex-start",
                   }}
                 >
-                  <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: keepOpen ? "#fff" : ui.c.muted }} />
+                  <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: keepOpen ? ui.c.accentFg : ui.c.muted }} />
                 </View>
                 <Text style={{ fontSize: 12, color: ui.c.muted }}>{t("CreateIssue.keepOpen")}</Text>
               </Pressable>

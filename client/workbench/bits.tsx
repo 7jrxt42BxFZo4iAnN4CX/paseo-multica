@@ -92,6 +92,130 @@ const CHROME_CSS = `
 }
 `;
 
+type Rgba = { r: number; g: number; b: number; a: number };
+
+function parseColor(input: string | undefined | null): Rgba | null {
+  if (!input) return null;
+  const value = input.trim();
+  let match = /^#([0-9a-f]{3,4})$/i.exec(value);
+  if (match) {
+    const hex = match[1]!;
+    return {
+      r: parseInt(hex[0]! + hex[0]!, 16),
+      g: parseInt(hex[1]! + hex[1]!, 16),
+      b: parseInt(hex[2]! + hex[2]!, 16),
+      a: hex.length === 4 ? parseInt(hex[3]! + hex[3]!, 16) / 255 : 1,
+    };
+  }
+  match = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(value);
+  if (match) {
+    const hex = match[1]!;
+    return {
+      r: parseInt(hex.slice(0, 2), 16),
+      g: parseInt(hex.slice(2, 4), 16),
+      b: parseInt(hex.slice(4, 6), 16),
+      a: match[2] ? parseInt(match[2], 16) / 255 : 1,
+    };
+  }
+  match = /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+%?))?\s*\)$/i.exec(value);
+  if (match) {
+    const alpha = match[4]?.endsWith("%")
+      ? parseFloat(match[4]) / 100
+      : match[4]
+        ? parseFloat(match[4])
+        : 1;
+    return {
+      r: Math.round(parseFloat(match[1]!)),
+      g: Math.round(parseFloat(match[2]!)),
+      b: Math.round(parseFloat(match[3]!)),
+      a: Number.isFinite(alpha) ? alpha : 1,
+    };
+  }
+  return null;
+}
+
+function clampChannel(value: number): number {
+  return Math.min(255, Math.max(0, Math.round(value)));
+}
+
+function toCss(color: Rgba): string {
+  if (color.a < 1) return `rgba(${clampChannel(color.r)},${clampChannel(color.g)},${clampChannel(color.b)},${color.a})`;
+  const hex = (n: number) => clampChannel(n).toString(16).padStart(2, "0");
+  return `#${hex(color.r)}${hex(color.g)}${hex(color.b)}`;
+}
+
+/** Mix color `from` toward `to` by `amount` (0..1). Falls back to `from` when unparsable. */
+function mixColor(from: string | undefined | null, to: string | undefined | null, amount: number, fallback: string): string {
+  const a = parseColor(from);
+  const b = parseColor(to);
+  if (!a) return typeof from === "string" && from.trim() ? from : fallback;
+  if (!b) return typeof to === "string" && to.trim() ? to : fallback;
+  const w = Math.min(1, Math.max(0, amount));
+  return toCss({
+    r: a.r + (b.r - a.r) * w,
+    g: a.g + (b.g - a.g) * w,
+    b: a.b + (b.b - a.b) * w,
+    a: a.a + (b.a - a.a) * w,
+  });
+}
+
+function withAlpha(color: string | undefined | null, alpha: number, fallback: string): string {
+  const parsed = parseColor(color);
+  if (!parsed) return fallback;
+  return toCss({ ...parsed, a: alpha });
+}
+
+function pickThemeColor(value: string | undefined | null, fallback: string): string {
+  return parseColor(value) ? value!.trim() : fallback;
+}
+
+/** Derive the plugin palette from the host Paseo theme; static LIGHT/DARK stay as fallbacks only. */
+function themeTokens(theme: PluginTheme): { tokens: typeof LIGHT; dark: boolean; accentFg: string } {
+  const colors = theme.colors;
+  const surface0 = pickThemeColor(colors.surface0, "#fbfbfb");
+  const dark = isDark(surface0);
+  const base = dark ? DARK : LIGHT;
+  const surface1 = pickThemeColor(colors.surface1, base.card);
+  const surface2 = pickThemeColor(colors.surface2, base.fill);
+  const foreground = pickThemeColor(colors.foreground, base.fg);
+  const foregroundMuted = pickThemeColor(colors.foregroundMuted, base.muted);
+  const border = pickThemeColor(colors.border, base.border);
+  const accent = pickThemeColor(colors.accent, base.brand);
+  const accentFg = pickThemeColor(colors.accentForeground, base.primaryFg);
+  const success = pickThemeColor(colors.statusSuccess, base.success);
+  const warning = pickThemeColor(colors.statusWarning, base.warning);
+  const danger = pickThemeColor(colors.statusDanger, base.danger);
+
+  const tokens: typeof LIGHT = {
+    ...base,
+    fg: foreground,
+    muted: foregroundMuted,
+    faint: mixColor(foregroundMuted, surface0, 0.35, base.faint),
+    shell: surface0,
+    canvas: surface0,
+    card: surface1,
+    fill: surface2,
+    fillHover: mixColor(surface2, foreground, dark ? 0.08 : 0.05, base.fillHover),
+    fillStrong: mixColor(surface2, foreground, dark ? 0.16 : 0.1, base.fillStrong),
+    border,
+    line: mixColor(border, surface0, 0.4, base.line),
+    primary: accent,
+    primaryFg: accentFg,
+    brand: accent,
+    success,
+    warning,
+    danger,
+    info: accent,
+    high: mixColor(warning, danger, 0.35, base.high),
+    shadow: dark ? DARK.shadow : LIGHT.shadow,
+    shadowLift: dark ? DARK.shadowLift : LIGHT.shadowLift,
+    scrim: dark ? DARK.scrim : LIGHT.scrim,
+    scrollThumb: withAlpha(foreground, dark ? 0.22 : 0.16, base.scrollThumb),
+    scrollThumbHover: withAlpha(foreground, dark ? 0.36 : 0.28, base.scrollThumbHover),
+  };
+  return { tokens, dark, accentFg };
+}
+
 type ChromeStyle = { textContent: string };
 type ChromeDoc = {
   createElement(tag: "style"): ChromeStyle & { id: string };
@@ -100,7 +224,7 @@ type ChromeDoc = {
 };
 
 /** The host leaves scrollbars and text font at the browser default; both read as "not Multica". */
-export function injectChrome(dark: boolean) {
+export function injectChrome(dark: boolean, thumb?: string, thumbHover?: string) {
   const doc = (globalThis as { document?: ChromeDoc }).document;
   if (!doc) return;
   let style = doc.getElementById(CHROME_ID);
@@ -111,11 +235,13 @@ export function injectChrome(dark: boolean) {
     style = created;
   }
   const t = dark ? DARK : LIGHT;
+  const scrollThumb = thumb ?? t.scrollThumb;
+  const scrollThumbHover = thumbHover ?? t.scrollThumbHover;
   style.textContent =
     CHROME_CSS +
-    `[data-testid="multica"] * { scrollbar-color: ${t.scrollThumb} transparent; }
-[data-testid="multica"] ::-webkit-scrollbar-thumb { background-color: ${t.scrollThumb}; }
-[data-testid="multica"] ::-webkit-scrollbar-thumb:hover { background-color: ${t.scrollThumbHover}; }
+    `[data-testid="multica"] * { scrollbar-color: ${scrollThumb} transparent; }
+[data-testid="multica"] ::-webkit-scrollbar-thumb { background-color: ${scrollThumb}; }
+[data-testid="multica"] ::-webkit-scrollbar-thumb:hover { background-color: ${scrollThumbHover}; }
 [data-testid="multica"] pre { overflow-x: auto; max-width: 100%; }
 [data-testid="multica"] table { display: block; overflow-x: auto; max-width: 100%; }
 [data-testid="multica"] p, [data-testid="multica"] li, [data-testid="multica"] code { overflow-wrap: anywhere; }
@@ -124,8 +250,7 @@ export function injectChrome(dark: boolean) {
 
 export function useUi(theme: PluginTheme, compact: boolean) {
   return useMemo(() => {
-    const dark = isDark(theme.colors.surface0);
-    const t = dark ? DARK : LIGHT;
+    const { tokens: t, dark, accentFg } = themeTokens(theme);
     const styles = StyleSheet.create({
       card: {
         backgroundColor: t.card,
@@ -293,7 +418,7 @@ export function useUi(theme: PluginTheme, compact: boolean) {
       ...t,
       dark,
       accent: t.brand,
-      accentFg: "#ffffff",
+      accentFg,
       surface0: t.canvas,
       surface1: t.card,
       surface2: t.fill,

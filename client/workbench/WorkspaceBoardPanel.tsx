@@ -5,7 +5,7 @@ import { Icon, Loading, Modal } from "@getpaseo/plugin/client/ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { asList, useApi, useQuery } from "./api";
-import { Btn, Empty, ErrorNote, injectChrome, useUi } from "./bits";
+import { Empty, ErrorNote, injectChrome, useUi } from "./bits";
 import { WorkbenchProvider, useWorkbench, type PageKey } from "./context";
 import { IssueDetailPage } from "./pages/IssueDetail";
 import { IssuesPage } from "./pages/Issues";
@@ -110,9 +110,23 @@ export function MulticaBoardPanel(props: PluginWorkspacePanelProps) {
   const [view, setView] = useState("all");
   const [notice, setNotice] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
+
+  // Paseo may reuse the panel component while switching workspaces: re-read this
+  // workspace tab's saved project choice and drop transient detail state.
+  useEffect(() => {
+    setChoice(readChoice(tab.state));
+    setPage("issues");
+    setIssueId(null);
+    setView("all");
+    setNotice(null);
+    setPickerOpen(false);
+  }, [workspaceId, tab]);
 
   useEffect(() => {
-    setNotice(null);
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 5000);
+    return () => clearTimeout(timer);
   }, [notice]);
 
   const autoProject = useMemo(() => matchProject(projects, names), [projects, names]);
@@ -133,6 +147,41 @@ export function MulticaBoardPanel(props: PluginWorkspacePanelProps) {
     },
     [tab],
   );
+
+  const workspaceProjectName = useMemo(() => {
+    if (!snapshot) return "";
+    return snapshot.projectDisplayName || baseName(snapshot.projectRootPath) || snapshot.name || "";
+  }, [snapshot]);
+
+  const createProject = useCallback(async () => {
+    const title = workspaceProjectName.trim();
+    if (!title || creating) return;
+    setCreating(true);
+    try {
+      const result = await api({
+        method: "POST",
+        path: "/api/projects",
+        body: { title, status: "planned", priority: "none" },
+      });
+      if (!result.ok) {
+        setNotice(result.error ?? "Не удалось создать проект Multica");
+        return;
+      }
+      const created =
+        result.data && typeof result.data === "object"
+          ? (result.data as { id?: unknown })
+          : null;
+      const id = typeof created?.id === "string" ? created.id : "";
+      projectsQuery.refresh();
+      if (id) {
+        chooseProject(id);
+      }
+    } catch (cause) {
+      setNotice(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setCreating(false);
+    }
+  }, [api, chooseProject, creating, projectsQuery, workspaceProjectName]);
 
   const openOutside = useCallback(
     (next: PageKey, nextParams: Record<string, string>) => {
@@ -205,6 +254,9 @@ export function MulticaBoardPanel(props: PluginWorkspacePanelProps) {
           });
         }}
         onRefreshProjects={() => projectsQuery.refresh()}
+        workspaceProjectName={workspaceProjectName}
+        creating={creating}
+        onCreateProject={() => void createProject()}
       />
     </WorkbenchProvider>
   );
@@ -228,6 +280,9 @@ function PanelScaffold({
   hasFullScreen,
   onOpenFullScreen,
   onRefreshProjects,
+  workspaceProjectName,
+  creating,
+  onCreateProject,
 }: {
   theme: PluginWorkspacePanelProps["theme"];
   compact: boolean;
@@ -246,13 +301,16 @@ function PanelScaffold({
   hasFullScreen: boolean;
   onOpenFullScreen(): void;
   onRefreshProjects(): void;
+  workspaceProjectName: string;
+  creating: boolean;
+  onCreateProject(): void;
 }) {
   const ctx = useWorkbench();
   const ui = useUi(theme, compact);
 
   useEffect(() => {
-    injectChrome(ui.c.dark);
-  }, [ui.c.dark]);
+    injectChrome(ui.c.dark, ui.c.scrollThumb, ui.c.scrollThumbHover);
+  }, [ui.c.dark, ui.c.scrollThumb, ui.c.scrollThumbHover]);
 
   if (ctx.loading) {
     return (
@@ -288,8 +346,7 @@ function PanelScaffold({
               : "Все задачи"
             : "Все задачи";
 
-  const projectMissing =
-    choice === "auto" && !projectsLoading && !autoProject && projects.length > 0;
+  const projectMissing = choice === "auto" && !projectsLoading && !autoProject;
 
   return (
     <View style={{ flex: 1, backgroundColor: ui.c.canvas }}>
@@ -365,24 +422,38 @@ function PanelScaffold({
       {projectMissing ? (
         <View
           style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 6,
+            gap: 5,
             paddingHorizontal: 10,
-            paddingVertical: 5,
+            paddingVertical: 6,
             backgroundColor: ui.c.fill,
           }}
         >
-          <Text numberOfLines={2} style={{ flex: 1, fontSize: 11, color: ui.c.muted }}>
-            Нет проекта Multica с именем проекта Paseo — показаны все задачи. Выберите проект вручную.
+          <Text numberOfLines={2} style={{ fontSize: 11, color: ui.c.muted }}>
+            {workspaceProjectName
+              ? `В Multica нет проекта «${workspaceProjectName}» — показаны все задачи.`
+              : "Проект Paseo не определён — показаны все задачи."}
           </Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Выбрать проект Multica"
-            onPress={() => onPickerOpenChange(true)}
-          >
-            <Text style={{ fontSize: 11, color: ui.c.brand, fontWeight: "600" }}>Выбрать</Text>
-          </Pressable>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+            {workspaceProjectName ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Создать проект Multica ${workspaceProjectName}`}
+                disabled={creating}
+                onPress={onCreateProject}
+              >
+                <Text style={{ fontSize: 11, color: ui.c.brand, fontWeight: "600" }}>
+                  {creating ? "Создаю…" : `Создать проект «${workspaceProjectName}»`}
+                </Text>
+              </Pressable>
+            ) : null}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Выбрать проект Multica"
+              onPress={() => onPickerOpenChange(true)}
+            >
+              <Text style={{ fontSize: 11, color: ui.c.brand, fontWeight: "600" }}>Выбрать проект</Text>
+            </Pressable>
+          </View>
         </View>
       ) : null}
 
@@ -394,9 +465,9 @@ function PanelScaffold({
 
       <View style={{ flex: 1, minHeight: 0 }}>
         {page === "issue" && issueId ? (
-          <IssueDetailPage issueId={issueId} />
+          <IssueDetailPage key={issueId} issueId={issueId} />
         ) : (
-          <IssuesPage hideProjectChip />
+          <IssuesPage key={`${ctx.workspaceId}:${resolvedProject?.id ?? "all"}`} hideProjectChip />
         )}
       </View>
 
