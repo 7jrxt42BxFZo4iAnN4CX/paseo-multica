@@ -234,7 +234,7 @@ export function IssuesPage({
   const paged = usePagedQuery<Issue>(
     api,
     mode === "list" ? "/api/issues" : null,
-    { query: request, pageSize: 25, filter: mineIds ? mineFilter : undefined },
+    { query: request, pageSize: 25, filter: mineIds ? mineFilter : undefined, pollMs: 4000 },
     listKey,
     "issues",
   );
@@ -848,7 +848,12 @@ function BoardColumn({
   const primary = usePagedQuery<Issue>(
     api,
     "/api/issues",
-    { query: { ...query, status_category: COLUMN_BUCKET[column.key] ?? column.categories[0] }, pageSize: 100, filter: mineFilter },
+    {
+      query: { ...query, status_category: COLUMN_BUCKET[column.key] ?? column.categories[0] },
+      pageSize: 100,
+      filter: mineFilter,
+      pollMs: 4000,
+    },
     `${listKey}:col:${column.key}`,
     "issues",
   );

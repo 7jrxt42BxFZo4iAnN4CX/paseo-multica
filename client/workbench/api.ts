@@ -169,11 +169,11 @@ export interface PagedResult<T> {
 export function usePagedQuery<T = Record<string, unknown>>(
   api: ApiFn,
   path: string | null,
-  options: { query?: QueryParams; pageSize?: number; enabled?: boolean; serverId?: string; workspaceId?: string; filter?: (item: T) => boolean; autoExhaust?: boolean } = {},
+  options: { query?: QueryParams; pageSize?: number; enabled?: boolean; serverId?: string; workspaceId?: string; filter?: (item: T) => boolean; autoExhaust?: boolean; pollMs?: number } = {},
   key?: string,
   ...listKeys: string[]
 ): PagedResult<T> {
-  const { query, pageSize = 30, enabled = true, serverId, workspaceId, filter, autoExhaust } = options;
+  const { query, pageSize = 30, enabled = true, serverId, workspaceId, filter, autoExhaust, pollMs } = options;
   const queryKey = JSON.stringify(query ?? {});
   const keysKey = listKeys.join("|");
   const keysRef = useRef(listKeys);
@@ -267,6 +267,12 @@ export function usePagedQuery<T = Record<string, unknown>>(
     }
      
   }, [run, key, keysKey]);
+
+  useEffect(() => {
+    if (!pollMs || !path || !enabled) return;
+    const timer = setInterval(() => void run(true), pollMs);
+    return () => clearInterval(timer);
+  }, [pollMs, path, enabled, run]);
 
   // 服务端不支持的过滤（如「我的工作」= 我 + 我拥有的智能体）在客户端对已扫描页过滤；
   // hasMore 仍按服务端总量推进，保证瀑布流继续扫描后续页
