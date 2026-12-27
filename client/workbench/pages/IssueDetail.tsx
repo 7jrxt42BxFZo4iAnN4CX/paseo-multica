@@ -880,16 +880,14 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
             options={[{ value: "", label: t("IssueDetail.71"), icon: "FolderKanban" }, ...(projectsQuery.data ?? []).map((p) => ({ value: p.id, label: p.title, icon: "FolderKanban" }))]}
           />
         </View>
-        <PropRow
-          ui={ui}
-          label={t("Nav.7")}
-          onPress={paseoMode ? undefined : () => navigate("workflows")}
-        >
-          <Icon name="Workflow" size={13} color={ui.c.muted} />
-          <Text numberOfLines={1} style={{ flex: 1, fontSize: 13, color: ui.c.fg }}>
-            {issue.stage || t("IssueDetail.73")}
-          </Text>
-        </PropRow>
+        {!paseoMode ? (
+          <PropRow ui={ui} label={t("Nav.7")} onPress={() => navigate("workflows")}>
+            <Icon name="Workflow" size={13} color={ui.c.muted} />
+            <Text numberOfLines={1} style={{ flex: 1, fontSize: 13, color: ui.c.fg }}>
+              {issue.stage || t("IssueDetail.73")}
+            </Text>
+          </PropRow>
+        ) : null}
         <PropRow ui={ui} label={t("AgentDetail.5")}>
           <View style={{ flex: 1, flexDirection: "row", flexWrap: "wrap", gap: 4, alignItems: "center" }}>
             {issueLabels.length === 0 ? <Text style={{ fontSize: 13, color: ui.c.muted }}>{t("IssueDetail.75")}</Text> : null}
