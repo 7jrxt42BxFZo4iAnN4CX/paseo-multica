@@ -455,6 +455,10 @@ const STATUS_ICON: Record<string, string> = {
   closed: "CircleSlash",
 };
 
+export function statusIcon(status: IssueStatusEntry): string {
+  return STATUS_ICON[status.key] ?? STATUS_ICON[status.category] ?? "Circle";
+}
+
 export function issueStatusIcon(issue: Issue, statuses: IssueStatusEntry[]): string {
   return STATUS_ICON[issue.status] ?? STATUS_ICON[issueCategory(issue, statuses)] ?? "Circle";
 }

@@ -41,8 +41,11 @@ its own key, workspace and internal-route preference.
 - **Overview** — issue statistics, recently updated issues, project progress, a
   fixed-height inbox preview with unread count, online runtimes, agent status, and
   seven-day usage and stability (tokens, tasks, failure reasons, average duration).
-- **Issues** — a six-column kanban with per-column totals and a compact list view,
-  search and project filters. The detail view edits status, priority, assignee, project
+- **Issues** — a workflow-driven kanban with per-column totals and a compact list view:
+  columns follow the steps of the workspace's default workflow (status order, names and
+  colors, including custom statuses; built-in statuses are localized), falling back to the
+  six built-in columns when no workflow is available. Search and project filters.
+  The detail view edits status, priority, assignee, project
   and labels through dropdowns, shows parent and child issues together, and carries a
   threaded comment section: replies, `@` agent mentions, resolve toggles, and per-comment
   activity groups. A comment that dispatches an agent shows a live "agent is responding"

@@ -299,7 +299,7 @@ export function WorkbenchProvider({
   const statusQuery = useQuery<IssueStatusEntry[]>(
     api,
     "/api/issue-statuses",
-    { enabled: Boolean(server), select: (data) => asList<IssueStatusEntry>(data, "statuses") },
+    { enabled: Boolean(server), select: (data) => asList<IssueStatusEntry>(data, "statuses"), pollMs: 10000 },
     `${server?.id ?? ""}:${server?.workspaceId ?? ""}:${bump}`,
   );
 

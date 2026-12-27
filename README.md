@@ -11,9 +11,10 @@ cloud (`https://api.multica.ai`) and any self-hosted Multica server.
   reasons / average duration), recently updated issues, project progress, inbox preview
   and agent roster in an equal-height two-column grid. A dismissible co-creation banner
   links to GitHub issues / PRs; once dismissed it stays hidden across restarts.
-- **Issues** — six-column kanban with per-column pagination and server-side column
-  totals, plus a 36px list view; search, project filter and saved views (all / mine /
-  active / done / closed).
+- **Issues** — workflow-driven kanban: columns follow the workspace default workflow
+  steps (custom statuses included, built-in six-column fallback when no workflow is
+  available) with per-column pagination and server-side column totals, plus a 36px list
+  view; search, project filter and saved views (all / mine / active / done / closed).
 - **Create with agent** — the New task dialog defaults to agent mode: pick an agent or
   squad, describe the work, set project / priority / due date, attach files on
   desktop/web, switch to manual, and keep the dialog open for another task.

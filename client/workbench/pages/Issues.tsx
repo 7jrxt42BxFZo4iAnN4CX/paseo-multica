@@ -5,23 +5,15 @@ import { ActivityIndicator, PanResponder, Platform, Pressable, ScrollView, Style
 import { Avatar, Btn, Empty, ErrorNote, LoadingRow, LoadMore, nearBottom, useUi, type Ui } from "../bits";
 import { asList, asRecord, num, str, usePagedQuery, useQuery } from "../api";
 import { useWorkbench } from "../context";
-import { issueCategory, issueStatusEntry, priorityMeta, relTime, type Agent, type Issue, type IssueStatusEntry, type Project } from "../model";
+import { issueCategory, issueStatusEntry, priorityMeta, relTime, statusIcon, statusLabel, type Agent, type Issue, type IssueStatusEntry, type Project, type Workflow } from "../model";
 import { IssueRow } from "../parts";
 import { WORK_VIEWS } from "../Nav";
 import { useWorkingAgents, type WorkingAgent } from "../Execution";
 import { CreateIssueModal } from "../IssueCreate";
 import { readSeenCommentCount, useCommentCounts } from "../comment-counts";
 
-// 服务端 status_category 只有 unstarted/started/done/closed 四个粗桶（backlog/todo 等同 unstarted），
-// 列按细 category 客户端切分，避免跨列重复与列内主/次查询重叠。
-const COLUMN_BUCKET: Record<string, string> = {
-  backlog: "unstarted",
-  todo: "unstarted",
-  started: "started",
-  review: "started",
-  done: "done",
-  closed: "closed",
-};
+// 服务端 status_category 只有 unstarted/started/done/closed 四个粗桶（backlog/todo 等同 unstarted）；
+// 回退列按细 category 客户端切分，工作流列为精确 status 查询。
 const FINE_FALLBACK: Record<string, string> = { unstarted: "backlog", started: "in_progress", done: "done", closed: "cancelled" };
 
 const VIEW_LABEL: Record<string, string> = {
@@ -32,15 +24,27 @@ const VIEW_LABEL: Record<string, string> = {
   closed: "AgentDetail.9",
 };
 
-const BOARD: { key: string; label: string; icon: string; categories: string[]; status: string }[] = [
-  { key: "backlog", label: "Issues.6", icon: "CircleDashed", categories: ["backlog"], status: "backlog" },
-  { key: "todo", label: "Issues.7", icon: "Circle", categories: ["todo", "unstarted"], status: "todo" },
+type BoardColumnDef = {
+  key: string;
+  label: string;
+  icon: string;
+  status: string;
+  exact: boolean;
+  bucket: string;
+  categories: string[];
+  color?: string;
+};
+
+const BOARD: { key: string; label: string; icon: string; categories: string[]; status: string; bucket: string }[] = [
+  { key: "backlog", label: "Issues.6", icon: "CircleDashed", categories: ["backlog"], status: "backlog", bucket: "unstarted" },
+  { key: "todo", label: "Issues.7", icon: "Circle", categories: ["todo", "unstarted"], status: "todo", bucket: "unstarted" },
   {
     key: "started",
     label: "Execution.60",
     icon: "CircleDot",
     categories: ["in_progress", "started", "blocked"],
     status: "in_progress",
+    bucket: "started",
   },
   {
     key: "review",
@@ -48,16 +52,25 @@ const BOARD: { key: string; label: string; icon: string; categories: string[]; s
     icon: "CircleCheck",
     categories: ["in_review", "review"],
     status: "in_review",
+    bucket: "started",
   },
-  { key: "done", label: "AgentDetail.6", icon: "CheckCheck", categories: ["done", "completed"], status: "done" },
+  { key: "done", label: "AgentDetail.6", icon: "CheckCheck", categories: ["done", "completed"], status: "done", bucket: "done" },
   {
     key: "closed",
     label: "AgentDetail.9",
     icon: "CircleSlash",
     categories: ["cancelled", "closed"],
     status: "cancelled",
+    bucket: "closed",
   },
 ];
+
+function bucketOfCategory(category: string): string {
+  if (category === "backlog" || category === "todo" || category === "unstarted") return "unstarted";
+  if (category === "done" || category === "completed") return "done";
+  if (category === "cancelled" || category === "closed") return "closed";
+  return "started";
+}
 
 type DropRect = { key: string; x: number; y: number; width: number; height: number };
 type DragState = { issue: Issue; fromColumn: string; x: number; y: number; over: string | null };
@@ -90,7 +103,7 @@ export function IssuesPage({
   projectControl?: ReactNode;
 } = {}) {
   const ctx = useWorkbench();
-  const { theme, compact, narrow, stacked, navCollapsed, api, statuses, bump, workspaceId, navigate, params, toast, invalidate, user, hideNewButton, paseoMode, density } = ctx;
+  const { theme, compact, narrow, stacked, navCollapsed, api, statuses, bump, workspaceId, navigate, params, toast, invalidate, user, hideNewButton, paseoMode, density, locale } = ctx;
   const ui = useUi(theme, compact);
   const dense = density === "dense" ? 2 : density === "compact" ? 1 : 0;
   const sidebarHidden = embedded || compact || stacked || navCollapsed;
@@ -98,6 +111,7 @@ export function IssuesPage({
   // Drag-and-drop across board columns (web/desktop; mobile keeps status buttons in detail).
   const [drag, setDrag] = useState<DragState | null>(null);
   const dragRef = useRef<DragState | null>(null);
+  const columnsRef = useRef<BoardColumnDef[]>([]);
   const rootRef = useRef<View>(null);
   const rootOrigin = useRef({ x: 0, y: 0 });
   const columnNodes = useRef(new Map<string, View>());
@@ -153,7 +167,7 @@ export function IssuesPage({
           await measurePromise.current;
           const targetKey = hitColumn(x, y);
           if (!targetKey || targetKey === prev.fromColumn) return;
-          const target = BOARD.find((column) => column.key === targetKey);
+          const target = columnsRef.current.find((column) => column.key === targetKey);
           if (!target) return;
           const body: Record<string, unknown> = { status: target.status };
           if (paseoMode && (prev.issue.assignee_type === "agent" || prev.issue.assignee_type === "squad")) {
@@ -203,6 +217,46 @@ export function IssuesPage({
   }, [query]);
 
   const listKey = `${workspaceId}:${bump}`;
+  const workflowsQuery = useQuery<Workflow[]>(
+    api,
+    "/api/issue-workflows",
+    { query: { limit: 50 }, select: (data) => asList<Workflow>(data, "workflows"), pollMs: 10000 },
+    `${listKey}:workflows`,
+  );
+  const columns = useMemo<BoardColumnDef[]>(() => {
+    const builtins: BoardColumnDef[] = BOARD.map((column) => ({
+      ...column,
+      label: t(column.label),
+      exact: false,
+    }));
+    const workflows = workflowsQuery.data ?? [];
+    const workflow = workflows.find((entry) => entry.is_default) ?? workflows[0];
+    const steps = workflow?.steps ?? [];
+    if (steps.length === 0 || statuses.length === 0) return builtins;
+    const byKey = new Map(statuses.map((entry) => [entry.key, entry]));
+    const next: BoardColumnDef[] = [];
+    const seen = new Set<string>();
+    for (const step of steps) {
+      const key = step.status_key;
+      if (!key || seen.has(key)) continue;
+      const entry = byKey.get(key);
+      if (!entry) continue;
+      seen.add(key);
+      const category = String(entry.category ?? "");
+      next.push({
+        key,
+        label: statusLabel(entry),
+        icon: statusIcon(entry),
+        status: key,
+        exact: true,
+        bucket: bucketOfCategory(category),
+        categories: [category],
+        color: entry.color,
+      });
+    }
+    return next.length > 0 ? next : builtins;
+  }, [statuses, workflowsQuery.data, locale]);
+  columnsRef.current = columns;
   const workingAgents = useWorkingAgents(api, listKey);
   const request = useMemo(() => {
     const when: Record<string, string | number> = {
@@ -300,11 +354,11 @@ export function IssuesPage({
 
   const visibleColumns = useMemo(() => {
     // 执行中 = 服务端 started 粗桶（含进行中与审核中两列），与视图总数口径一致
-    if (view === "active") return BOARD.filter((column) => COLUMN_BUCKET[column.key] === "started");
-    if (view === "done") return BOARD.filter((column) => COLUMN_BUCKET[column.key] === "done");
-    if (view === "closed") return BOARD.filter((column) => COLUMN_BUCKET[column.key] === "closed");
-    return BOARD;
-  }, [view]);
+    if (view === "active") return columns.filter((column) => column.bucket === "started");
+    if (view === "done") return columns.filter((column) => column.bucket === "done");
+    if (view === "closed") return columns.filter((column) => column.bucket === "closed");
+    return columns;
+  }, [columns, view]);
 
   const openCreate = (status?: string) => {
     setCreateStatus(status);
@@ -840,7 +894,7 @@ function BoardColumn({
   drag,
 }: {
   ui: Ui;
-  column: (typeof BOARD)[number];
+  column: BoardColumnDef;
   statuses: IssueStatusEntry[];
   query: Record<string, string | number>;
   listKey: string;
@@ -862,7 +916,9 @@ function BoardColumn({
     api,
     "/api/issues",
     {
-      query: { ...query, status_category: COLUMN_BUCKET[column.key] ?? column.categories[0] },
+      query: column.exact
+        ? { ...query, status: column.status }
+        : { ...query, status_category: column.bucket },
       pageSize: 100,
       filter: mineFilter,
       pollMs: 4000,
@@ -874,6 +930,7 @@ function BoardColumn({
     () =>
       primary.items
         .filter((issue) => {
+          if (column.exact) return issue.status === column.status;
           const category =
             issueStatusEntry(issue, statuses)?.category ??
             FINE_FALLBACK[issueCategory(issue, statuses)] ??
@@ -907,13 +964,13 @@ function BoardColumn({
       }}
     >
       <View style={[ui.s.row, { gap: 6, height: dk === 2 ? 22 : dk === 1 ? 25 : 28, paddingHorizontal: 6, marginBottom: dk === 2 ? 4 : dk === 1 ? 6 : 8 }]}>
-        <Icon name={column.icon} size={12} color={ui.c.muted} />
-        <Text style={{ fontSize: 13, fontWeight: "500", color: ui.c.fg }}>{t(column.label)}</Text>
+        <Icon name={column.icon} size={12} color={column.color || ui.c.muted} />
+        <Text style={{ fontSize: 13, fontWeight: "500", color: ui.c.fg }}>{column.label}</Text>
         <Text style={{ fontSize: 12, color: ui.c.muted }}>{total}</Text>
         <View style={ui.s.grow} />
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={t("Issues.53", { a: t(column.label) })}
+          accessibilityLabel={t("Issues.53", { a: column.label })}
           onPress={() => onCreate(column.status)}
           style={({ pressed }) => [ui.s.iconBtn, pressed && ui.s.pressed]}
         >
@@ -955,7 +1012,7 @@ function BoardColumn({
         {hasMore ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={t("Issues.55", { a: t(column.label) })}
+            accessibilityLabel={t("Issues.55", { a: column.label })}
             onPress={loadMore}
             style={({ pressed }) => [
               ui.s.row,
