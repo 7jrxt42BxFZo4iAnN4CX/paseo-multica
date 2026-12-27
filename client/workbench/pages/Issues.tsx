@@ -58,7 +58,7 @@ const BOARD: { key: string; label: string; icon: string; categories: string[]; s
   },
 ];
 
-export function IssuesPage() {
+export function IssuesPage({ hideProjectChip = false }: { hideProjectChip?: boolean } = {}) {
   const ctx = useWorkbench();
   const { theme, compact, narrow, stacked, navCollapsed, api, statuses, bump, workspaceId, navigate, params, toast, invalidate, user } = ctx;
   const ui = useUi(theme, compact);
@@ -221,7 +221,7 @@ export function IssuesPage() {
       >
         <Icon name="ListChecks" size={16} color={ui.c.muted} />
         <Text style={{ color: ui.c.fg, fontSize: 14, fontWeight: "600" }}>{title}</Text>
-        {activeProject ? (
+        {activeProject && !hideProjectChip ? (
           <View
             style={[
               ui.s.row,
@@ -428,35 +428,39 @@ export function IssuesPage() {
                 </Pressable>
               );
             })}
-            <Text style={[ui.s.label, { paddingHorizontal: 8, paddingTop: 10 }]}>{t("Nav.3")}</Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t("Issues.31")}
-              onPress={() => { setFilterOpen(false); navigate("issues", { view }); }}
-              style={({ pressed }) => [ui.s.menuItem, !projectId && ui.s.hoverSurface, pressed && ui.s.pressed]}
-            >
-              <Icon name="Layers" size={14} color={ui.c.muted} />
-              <Text style={{ flex: 1, fontSize: 14, color: ui.c.fg }}>{t("Issues.31")}</Text>
-              {!projectId ? <Icon name="Check" size={14} color={ui.c.brand} /> : null}
-            </Pressable>
-            {(projects.data ?? []).map((project) => {
-              const active = projectId === project.id;
-              return (
+            {!hideProjectChip ? (
+              <>
+                <Text style={[ui.s.label, { paddingHorizontal: 8, paddingTop: 10 }]}>{t("Nav.3")}</Text>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={project.title}
-                  key={project.id}
-                  onPress={() => { setFilterOpen(false); navigate("issues", { view, project: project.id }); }}
-                  style={({ pressed }) => [ui.s.menuItem, active && ui.s.hoverSurface, pressed && ui.s.pressed]}
+                  accessibilityLabel={t("Issues.31")}
+                  onPress={() => { setFilterOpen(false); navigate("issues", { view }); }}
+                  style={({ pressed }) => [ui.s.menuItem, !projectId && ui.s.hoverSurface, pressed && ui.s.pressed]}
                 >
-                  <Icon name="FolderKanban" size={14} color={active ? ui.c.fg : ui.c.muted} />
-                  <Text numberOfLines={1} style={{ flex: 1, fontSize: 14, color: ui.c.fg, fontWeight: active ? "600" : "400" }}>
-                    {project.title}
-                  </Text>
-                  {active ? <Icon name="Check" size={14} color={ui.c.brand} /> : null}
+                  <Icon name="Layers" size={14} color={ui.c.muted} />
+                  <Text style={{ flex: 1, fontSize: 14, color: ui.c.fg }}>{t("Issues.31")}</Text>
+                  {!projectId ? <Icon name="Check" size={14} color={ui.c.brand} /> : null}
                 </Pressable>
-              );
-            })}
+                {(projects.data ?? []).map((project) => {
+                  const active = projectId === project.id;
+                  return (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={project.title}
+                      key={project.id}
+                      onPress={() => { setFilterOpen(false); navigate("issues", { view, project: project.id }); }}
+                      style={({ pressed }) => [ui.s.menuItem, active && ui.s.hoverSurface, pressed && ui.s.pressed]}
+                    >
+                      <Icon name="FolderKanban" size={14} color={active ? ui.c.fg : ui.c.muted} />
+                      <Text numberOfLines={1} style={{ flex: 1, fontSize: 14, color: ui.c.fg, fontWeight: active ? "600" : "400" }}>
+                        {project.title}
+                      </Text>
+                      {active ? <Icon name="Check" size={14} color={ui.c.brand} /> : null}
+                    </Pressable>
+                  );
+                })}
+              </>
+            ) : null}
           </ScrollView>
         </Modal.Content>
       </Modal>
