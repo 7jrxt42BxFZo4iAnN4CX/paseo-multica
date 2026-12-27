@@ -98,14 +98,19 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
   const [scrollState, setScrollState] = useState({ canScroll: false, atBottom: true });
   const [seenCount, setSeenCount] = useState(0);
 
-  const issueQuery = useQuery(api, issueId ? `/api/issues/${issueId}` : null, {}, key);
+  const issueQuery = useQuery(api, issueId ? `/api/issues/${issueId}` : null, { pollMs: 4000 }, key);
   const issue = issueQuery.data && typeof issueQuery.data === "object" ? (issueQuery.data as Issue) : null;
-  const parentQuery = useQuery(api, issue?.parent_issue_id ? `/api/issues/${issue.parent_issue_id}` : null, {}, `${key}:parent`);
+  const parentQuery = useQuery(
+    api,
+    issue?.parent_issue_id ? `/api/issues/${issue.parent_issue_id}` : null,
+    { pollMs: 8000 },
+    `${key}:parent`,
+  );
   const parent = parentQuery.data && typeof parentQuery.data === "object" ? (parentQuery.data as Issue) : null;
   const childrenQuery = useQuery(
     api,
     issueId ? `/api/issues/${issueId}/children` : null,
-    { query: { limit: 50 }, select: (data) => asList<Issue>(data, "issues", "children") },
+    { query: { limit: 50 }, pollMs: 8000, select: (data) => asList<Issue>(data, "issues", "children") },
     key,
   );
   const issueLabelsQuery = useQuery(

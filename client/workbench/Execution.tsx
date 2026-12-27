@@ -281,7 +281,7 @@ export function useIssueInsights(issueId: string, bump: number, ready = true): I
       }
     };
     void load();
-    const timer = setInterval(() => void load(), 8000);
+    const timer = setInterval(() => void load(), 4000);
     return () => {
       alive = false;
       clearInterval(timer);
