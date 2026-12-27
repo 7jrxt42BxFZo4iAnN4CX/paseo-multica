@@ -31,6 +31,8 @@ export const connectionsViewSchema = z.object({
   paseoMode: z.boolean(),
   issuePopup: z.boolean(),
   priorityDots: z.boolean(),
+  mcpAuthorAsAgent: z.boolean(),
+  hideMcpAvatar: z.boolean(),
   uiDensity: uiDensitySchema,
   storePath: z.string(),
 });
@@ -174,6 +176,8 @@ export const preferencesSaveRpc = defineRpc({
     paseoMode: z.boolean().optional(),
     issuePopup: z.boolean().optional(),
     priorityDots: z.boolean().optional(),
+    mcpAuthorAsAgent: z.boolean().optional(),
+    hideMcpAvatar: z.boolean().optional(),
     uiDensity: uiDensitySchema.optional(),
   }),
   output: connectionsViewSchema,

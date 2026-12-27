@@ -49,6 +49,8 @@ export function SettingsPage({ initialTab }: { initialTab?: "connection" | "work
   const [issuePopupBusy, setIssuePopupBusy] = useState(false);
   const [priorityDotsBusy, setPriorityDotsBusy] = useState(false);
   const [changeDensityBusy, setChangeDensityBusy] = useState(false);
+  const [mcpAuthorBusy, setMcpAuthorBusy] = useState(false);
+  const [mcpAvatarBusy, setMcpAvatarBusy] = useState(false);
 
   const afterChange = async (message?: string) => {
     await ctx.reloadBootstrap();
@@ -182,6 +184,36 @@ export function SettingsPage({ initialTab }: { initialTab?: "connection" | "work
       toast.error(errorMessage(cause));
     } finally {
       setPriorityDotsBusy(false);
+    }
+  };
+
+  const toggleMcpAuthor = async () => {
+    if (!connections || mcpAuthorBusy) return;
+    setMcpAuthorBusy(true);
+    try {
+      const next = !connections.mcpAuthorAsAgent;
+      await prefRpc({ mcpAuthorAsAgent: next });
+      await ctx.reloadConnections();
+      toast.show(next ? t("PaseoPanel.89") : t("PaseoPanel.90"), { variant: "success" });
+    } catch (cause) {
+      toast.error(errorMessage(cause));
+    } finally {
+      setMcpAuthorBusy(false);
+    }
+  };
+
+  const toggleMcpAvatar = async () => {
+    if (!connections || mcpAvatarBusy) return;
+    setMcpAvatarBusy(true);
+    try {
+      const next = !connections.hideMcpAvatar;
+      await prefRpc({ hideMcpAvatar: next });
+      await ctx.reloadConnections();
+      toast.show(next ? t("PaseoPanel.93") : t("PaseoPanel.94"), { variant: "success" });
+    } catch (cause) {
+      toast.error(errorMessage(cause));
+    } finally {
+      setMcpAvatarBusy(false);
     }
   };
 
@@ -527,6 +559,58 @@ export function SettingsPage({ initialTab }: { initialTab?: "connection" | "work
             }}
           >
             <View style={{ width: 19, height: 19, borderRadius: 10, backgroundColor: connections?.priorityDots ? ui.c.accentFg : ui.c.muted }} />
+          </View>
+        </Pressable>
+        <Divider ui={ui} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t("PaseoPanel.87")}
+          onPress={() => void toggleMcpAuthor()}
+          disabled={mcpAuthorBusy}
+          style={({ pressed }) => [ui.s.row, { gap: 10, paddingVertical: 4 }, pressed && ui.s.pressed]}
+        >
+          <Icon name="Bot" size={17} color={connections?.mcpAuthorAsAgent ? ui.c.accent : ui.c.muted} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={[ui.s.body, { fontWeight: "600" }]}>{t("PaseoPanel.87")}</Text>
+            <Text style={ui.s.tiny}>{t("PaseoPanel.88")}</Text>
+          </View>
+          <View
+            style={{
+              width: 40,
+              height: 23,
+              borderRadius: 12,
+              padding: 2,
+              alignItems: connections?.mcpAuthorAsAgent ? "flex-end" : "flex-start",
+              backgroundColor: connections?.mcpAuthorAsAgent ? ui.c.accent : ui.c.surface2,
+            }}
+          >
+            <View style={{ width: 19, height: 19, borderRadius: 10, backgroundColor: connections?.mcpAuthorAsAgent ? ui.c.accentFg : ui.c.muted }} />
+          </View>
+        </Pressable>
+        <Divider ui={ui} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t("PaseoPanel.91")}
+          onPress={() => void toggleMcpAvatar()}
+          disabled={mcpAvatarBusy}
+          style={({ pressed }) => [ui.s.row, { gap: 10, paddingVertical: 4 }, pressed && ui.s.pressed]}
+        >
+          <Icon name="UserMinus" size={17} color={connections?.hideMcpAvatar ? ui.c.accent : ui.c.muted} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={[ui.s.body, { fontWeight: "600" }]}>{t("PaseoPanel.91")}</Text>
+            <Text style={ui.s.tiny}>{t("PaseoPanel.92")}</Text>
+          </View>
+          <View
+            style={{
+              width: 40,
+              height: 23,
+              borderRadius: 12,
+              padding: 2,
+              alignItems: connections?.hideMcpAvatar ? "flex-end" : "flex-start",
+              backgroundColor: connections?.hideMcpAvatar ? ui.c.accent : ui.c.surface2,
+            }}
+          >
+            <View style={{ width: 19, height: 19, borderRadius: 10, backgroundColor: connections?.hideMcpAvatar ? ui.c.accentFg : ui.c.muted }} />
           </View>
         </Pressable>
         <Divider ui={ui} />

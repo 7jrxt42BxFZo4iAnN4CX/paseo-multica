@@ -28,6 +28,8 @@ interface StoredState {
   paseoMode: boolean;
   issuePopup: boolean;
   priorityDots: boolean;
+  mcpAuthorAsAgent: boolean;
+  hideMcpAvatar: boolean;
   uiDensity: UiDensity;
   servers: StoredServer[];
 }
@@ -68,7 +70,7 @@ function seedState(): StoredState {
     createdAt: now,
     updatedAt: now,
   };
-  return { version: 1, activeServerId: server.id, allowInternal: false, coCreateDismissed: false, hideUnassigned: false, hideCardProject: false, hideNewButton: false, paseoMode: false, issuePopup: false, priorityDots: false, uiDensity: "default", servers: [server] };
+  return { version: 1, activeServerId: server.id, allowInternal: false, coCreateDismissed: false, hideUnassigned: false, hideCardProject: false, hideNewButton: false, paseoMode: false, issuePopup: false, priorityDots: false, mcpAuthorAsAgent: false, hideMcpAvatar: false, uiDensity: "default", servers: [server] };
 }
 
 function coerceState(raw: unknown): StoredState {
@@ -105,6 +107,8 @@ function coerceState(raw: unknown): StoredState {
     paseoMode: input.paseoMode === true,
     issuePopup: input.issuePopup === true,
     priorityDots: input.priorityDots === true,
+    mcpAuthorAsAgent: input.mcpAuthorAsAgent === true,
+    hideMcpAvatar: input.hideMcpAvatar === true,
     uiDensity:
       input.uiDensity === "compact" || input.uiDensity === "dense" ? input.uiDensity : "default",
     servers,
@@ -168,6 +172,8 @@ function view(state: StoredState): ConnectionsView {
     paseoMode: state.paseoMode,
     issuePopup: state.issuePopup,
     priorityDots: state.priorityDots,
+    mcpAuthorAsAgent: state.mcpAuthorAsAgent,
+    hideMcpAvatar: state.hideMcpAvatar,
     uiDensity: state.uiDensity,
     storePath: storeFile,
   };
@@ -284,6 +290,8 @@ export async function savePreferences(input: {
   paseoMode?: boolean;
   issuePopup?: boolean;
   priorityDots?: boolean;
+  mcpAuthorAsAgent?: boolean;
+  hideMcpAvatar?: boolean;
   uiDensity?: UiDensity;
 }): Promise<ConnectionsView> {
   return mutate((state) => {
@@ -295,6 +303,8 @@ export async function savePreferences(input: {
     if (typeof input.paseoMode === "boolean") state.paseoMode = input.paseoMode;
     if (typeof input.issuePopup === "boolean") state.issuePopup = input.issuePopup;
     if (typeof input.priorityDots === "boolean") state.priorityDots = input.priorityDots;
+    if (typeof input.mcpAuthorAsAgent === "boolean") state.mcpAuthorAsAgent = input.mcpAuthorAsAgent;
+    if (typeof input.hideMcpAvatar === "boolean") state.hideMcpAvatar = input.hideMcpAvatar;
     if (input.uiDensity === "default" || input.uiDensity === "compact" || input.uiDensity === "dense") {
       state.uiDensity = input.uiDensity;
     }

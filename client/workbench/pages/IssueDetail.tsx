@@ -874,14 +874,58 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
         </View>
         <View style={{ gap: 4 }}>
           <Text style={ui.s.label}>{t("IssueDetail.66")}</Text>
-          <Select
-            ui={ui}
-            value={issue.priority ?? "none"}
-            disabled={busy}
-            searchable={false}
-            onChange={(next) => void updateIssue({ priority: next }, t("IssueDetail.97"))}
-            options={PRIORITIES.map((value) => ({ value, label: priorityMeta(value).label, icon: priorityMeta(value).icon }))}
-          />
+          <View style={[ui.s.row, { gap: 6, paddingVertical: 2 }]}>
+            {(["urgent", "high", "medium", "low", "none"] as const).map((value) => {
+              const meta = priorityMeta(value);
+              const color =
+                meta.tone === "danger"
+                  ? ui.c.danger
+                  : meta.tone === "warning"
+                    ? ui.c.high
+                    : meta.tone === "accent"
+                      ? ui.c.brand
+                      : ui.c.muted;
+              const selected = (issue.priority ?? "none") === value;
+              return (
+                <Pressable
+                  key={value}
+                  accessibilityRole="button"
+                  accessibilityLabel={meta.label}
+                  accessibilityState={{ selected }}
+                  disabled={busy}
+                  onPress={() => {
+                    if (!selected) void updateIssue({ priority: value }, t("IssueDetail.97"));
+                  }}
+                  style={({ pressed }) => [
+                    {
+                      width: 26,
+                      height: 26,
+                      borderRadius: 13,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      borderWidth: 2,
+                      borderColor: selected ? color : "transparent",
+                    },
+                    pressed && ui.s.pressed,
+                  ]}
+                >
+                  {value === "none" ? (
+                    <View
+                      style={{
+                        width: 13,
+                        height: 13,
+                        borderRadius: 7,
+                        borderWidth: 2,
+                        borderColor: ui.c.muted,
+                      }}
+                    />
+                  ) : (
+                    <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: color }} />
+                  )}
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
         <View style={{ gap: 4 }}>
           <Text style={ui.s.label}>{t("IssueDetail.68")}</Text>
@@ -1044,7 +1088,12 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
             onLayout={onScrollLayout}
             scrollEventThrottle={16}
             style={{ flex: 1 }}
-            contentContainerStyle={{ padding: pad, paddingBottom: 32, gap: 20 }}
+            contentContainerStyle={{
+              padding: pad,
+              paddingBottom:
+                density === "dense" ? 16 : density === "compact" ? 22 : 32,
+              gap: density === "dense" ? 12 : density === "compact" ? 15 : 20,
+            }}
           >
             {content}
             {composer}
@@ -1065,7 +1114,16 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
                 style={{ flex: 1 }}
                 contentContainerStyle={{ padding: pad, paddingBottom: 24 }}
               >
-                <View style={{ width: "100%", maxWidth: 896, alignSelf: "center", gap: 24 }}>{content}</View>
+                <View
+                  style={{
+                    width: "100%",
+                    maxWidth: 896,
+                    alignSelf: "center",
+                    gap: density === "dense" ? 14 : density === "compact" ? 18 : 24,
+                  }}
+                >
+                  {content}
+                </View>
               </ScrollView>
               {jumpButton}
             </View>
@@ -1371,6 +1429,8 @@ function ReplyBand({
   onPickAgent(agent: Agent): void;
   onSend(): void;
 }) {
+  const { density } = useWorkbench();
+  const dk = density === "dense" ? 2 : density === "compact" ? 1 : 0;
   return (
     <View
       style={{
@@ -1378,9 +1438,18 @@ function ReplyBand({
         backgroundColor: ui.c.dark ? `${ui.c.fill}59` : ui.c.canvas,
       }}
     >
-      {chip ? <View style={{ paddingHorizontal: 12, paddingTop: 8 }}>{chip}</View> : null}
-      <View style={[ui.s.row, { gap: 8, paddingHorizontal: 12, paddingVertical: 7 }]}>
-        <Icon name="Bot" size={14} color={ui.c.faint} />
+      {chip ? <View style={{ paddingHorizontal: dk ? 8 : 12, paddingTop: dk ? 4 : 8 }}>{chip}</View> : null}
+      <View
+        style={[
+          ui.s.row,
+          {
+            gap: dk ? 5 : 8,
+            paddingHorizontal: dk === 2 ? 8 : dk === 1 ? 10 : 12,
+            paddingVertical: dk === 2 ? 3 : dk === 1 ? 5 : 7,
+          },
+        ]}
+      >
+        <Icon name="Bot" size={dk ? 12 : 14} color={ui.c.faint} />
         <TextInput
           value={value}
           onChangeText={onChangeText}
@@ -1390,12 +1459,12 @@ function ReplyBand({
           {...enterToSend(onSend)}
           style={{
             flex: 1,
-            minHeight: 24,
+            minHeight: dk ? 20 : 24,
             maxHeight: 120,
             color: ui.c.fg,
-            fontSize: 13,
-            lineHeight: 19,
-            paddingVertical: 2,
+            fontSize: dk ? 12.5 : 13,
+            lineHeight: dk ? 17 : 19,
+            paddingVertical: dk ? 1 : 2,
           }}
         />
         {allowMentions ? (
@@ -1452,12 +1521,14 @@ function CommentComposer({
   onPickAgent(agent: Agent): void;
   onSend(): void;
 }) {
+  const { density } = useWorkbench();
+  const dk = density === "dense" ? 2 : density === "compact" ? 1 : 0;
   return (
     <View
       style={{
         position: "relative",
-        gap: 6,
-        padding: 8,
+        gap: dk === 2 ? 4 : dk === 1 ? 5 : 6,
+        padding: dk === 2 ? 5 : dk === 1 ? 6 : 8,
         borderRadius: 8,
         borderWidth: 1,
         borderColor: ui.c.line,
@@ -1473,13 +1544,13 @@ function CommentComposer({
         multiline
         {...enterToSend(onSend)}
         style={{
-          minHeight: 36,
+          minHeight: dk === 2 ? 26 : dk === 1 ? 30 : 36,
           maxHeight: 140,
           color: ui.c.fg,
-          fontSize: 14,
-          lineHeight: 20,
-          paddingHorizontal: 4,
-          paddingVertical: 4,
+          fontSize: dk ? 13 : 14,
+          lineHeight: dk ? 18 : 20,
+          paddingHorizontal: dk ? 2 : 4,
+          paddingVertical: dk ? 2 : 4,
         }}
       />
       <View style={[ui.s.row, { gap: 2 }]}>
@@ -1530,20 +1601,39 @@ function CommentCard({
   runningTask?: TaskRun | null;
   onStopRun?(task: TaskRun): void;
 }) {
+  const { mcpAuthorAsAgent, hideMcpAvatar, density } = useWorkbench();
+  const dk = density === "dense" ? 2 : density === "compact" ? 1 : 0;
   const author = commentAuthor(item, agents, members);
+  const isMcp = item.actor_source === "mcp";
+  const showAvatar = !(isMcp && hideMcpAvatar);
+  const displayName = isMcp && mcpAuthorAsAgent ? "Agent" : author.name;
   const resolved = Boolean(item.resolved_at);
   const sourceTask = item.source_task_id ? runs.find((run) => run.id === item.source_task_id) ?? null : null;
   const running = sourceTask?.status === "running";
   const liveTask = runningTask ?? (running ? sourceTask : null);
   return (
-    <View style={{ gap: 8, padding: 16, backgroundColor: resolved ? `${ui.c.success}0f` : "transparent" }}>
-      <View style={[ui.s.row, { gap: 12 }]}>
-        <Avatar ui={ui} name={author.name} url={author.url} size={20} />
-        <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: "500", color: ui.c.fg, flexShrink: 1 }}>
-          {author.name}
+    <View
+      style={{
+        gap: dk === 2 ? 4 : dk === 1 ? 6 : 8,
+        padding: dk === 2 ? 10 : dk === 1 ? 12 : 16,
+        backgroundColor: resolved ? `${ui.c.success}0f` : "transparent",
+      }}
+    >
+      <View style={[ui.s.row, { gap: dk === 2 ? 6 : dk === 1 ? 8 : 12 }]}>
+        {showAvatar ? <Avatar ui={ui} name={author.name} url={author.url} size={dk ? 18 : 20} /> : null}
+        <Text
+          numberOfLines={1}
+          style={{
+            fontSize: dk ? 13 : 14,
+            fontWeight: "500",
+            color: isMcp && mcpAuthorAsAgent ? ui.c.danger : ui.c.fg,
+            flexShrink: 1,
+          }}
+        >
+          {displayName}
         </Text>
         {item.author_type === "agent" ? <Tag ui={ui} label={t("AgentDetail.23")} tone="accent" /> : null}
-        {item.actor_source === "mcp" ? <Tag ui={ui} label={t("PaseoPanel.86")} tone="accent" /> : null}
+        {isMcp ? <Tag ui={ui} label={t("PaseoPanel.86")} tone="accent" /> : null}
         {replyToName ? (
           <Text numberOfLines={1} style={[ui.s.tiny, { flexShrink: 1 }]}>
             {t("Execution.58")} {replyToName}

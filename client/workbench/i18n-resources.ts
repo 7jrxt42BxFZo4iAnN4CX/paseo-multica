@@ -1245,7 +1245,15 @@ export const resources = {
     "83": "Dense",
     "84": "Comment for the Paseo chat (not saved on the issue)",
     "85": "What to do on this issue…",
-    "86": "via MCP"
+    "86": "via MCP",
+    "87": "MCP comments: show as “Agent” in red",
+    "88": "Replace your name with Agent on comments created via MCP.",
+    "89": "MCP comments signed as Agent",
+    "90": "MCP comments use the real name",
+    "91": "Hide avatar on MCP comments",
+    "92": "Do not show the user avatar picture/icon next to MCP-authored comments.",
+    "93": "MCP comment avatars hidden",
+    "94": "MCP comment avatars shown"
   }
 },
   "zh-CN": {
@@ -2493,7 +2501,15 @@ export const resources = {
     "83": "超紧凑",
     "84": "发送到 Paseo 聊天的评论（不会保存到任务中）",
     "85": "关于这个任务要做什么…",
-    "86": "通过 MCP"
+    "86": "通过 MCP",
+    "87": "MCP 评论：以红色“Agent”显示",
+    "88": "将通过 MCP 创建的评论作者名替换为 Agent。",
+    "89": "MCP 评论已署名为 Agent",
+    "90": "MCP 评论使用真实姓名",
+    "91": "隐藏 MCP 评论头像",
+    "92": "不在 MCP 评论旁显示用户头像图片/图标。",
+    "93": "已隐藏 MCP 评论头像",
+    "94": "已显示 MCP 评论头像"
   }
 },
 } as const;

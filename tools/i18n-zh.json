@@ -1176,5 +1176,13 @@
   "PaseoPanel.83": "超紧凑",
   "PaseoPanel.84": "发送到 Paseo 聊天的评论（不会保存到任务中）",
   "PaseoPanel.85": "关于这个任务要做什么…",
-  "PaseoPanel.86": "通过 MCP"
+  "PaseoPanel.86": "通过 MCP",
+  "PaseoPanel.87": "MCP 评论：以红色“Agent”显示",
+  "PaseoPanel.88": "将通过 MCP 创建的评论作者名替换为 Agent。",
+  "PaseoPanel.89": "MCP 评论已署名为 Agent",
+  "PaseoPanel.90": "MCP 评论使用真实姓名",
+  "PaseoPanel.91": "隐藏 MCP 评论头像",
+  "PaseoPanel.92": "不在 MCP 评论旁显示用户头像图片/图标。",
+  "PaseoPanel.93": "已隐藏 MCP 评论头像",
+  "PaseoPanel.94": "已显示 MCP 评论头像"
 }

@@ -1176,5 +1176,13 @@
   "PaseoPanel.83": "Dense",
   "PaseoPanel.84": "Comment for the Paseo chat (not saved on the issue)",
   "PaseoPanel.85": "What to do on this issue…",
-  "PaseoPanel.86": "via MCP"
+  "PaseoPanel.86": "via MCP",
+  "PaseoPanel.87": "MCP comments: show as “Agent” in red",
+  "PaseoPanel.88": "Replace your name with Agent on comments created via MCP.",
+  "PaseoPanel.89": "MCP comments signed as Agent",
+  "PaseoPanel.90": "MCP comments use the real name",
+  "PaseoPanel.91": "Hide avatar on MCP comments",
+  "PaseoPanel.92": "Do not show the user avatar picture/icon next to MCP-authored comments.",
+  "PaseoPanel.93": "MCP comment avatars hidden",
+  "PaseoPanel.94": "MCP comment avatars shown"
 }

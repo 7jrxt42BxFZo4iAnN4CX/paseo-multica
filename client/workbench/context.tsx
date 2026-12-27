@@ -81,6 +81,10 @@ export interface WorkbenchValue {
   priorityDots: boolean;
   /** UI density: default (unchanged), compact or dense. */
   density: UiDensity;
+  /** Sign MCP-authored comments as "Agent" in red instead of the member name. */
+  mcpAuthorAsAgent: boolean;
+  /** Hide the avatar next to MCP-authored comments. */
+  hideMcpAvatar: boolean;
 }
 
 const WorkbenchContext = createContext<WorkbenchValue | null>(null);
@@ -303,6 +307,8 @@ export function WorkbenchProvider({
     issuePopup: connections?.issuePopup === true,
     priorityDots: connections?.priorityDots === true,
     density: connections?.uiDensity ?? "default",
+    mcpAuthorAsAgent: connections?.mcpAuthorAsAgent === true,
+    hideMcpAvatar: connections?.hideMcpAvatar === true,
   };
 
   return (
