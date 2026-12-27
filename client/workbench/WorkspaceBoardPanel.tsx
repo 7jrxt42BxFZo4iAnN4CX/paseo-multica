@@ -242,17 +242,6 @@ export function MulticaBoardPanel(props: PluginWorkspacePanelProps) {
         pickerOpen={pickerOpen}
         onPickerOpenChange={setPickerOpen}
         onChooseProject={chooseProject}
-        hasFullScreen={Boolean(openScreen)}
-        onOpenFullScreen={() => {
-          if (!openScreen) return;
-          openScreen({
-            screenId: SCREEN_ID,
-            params: {
-              page: "issues",
-              ...(resolvedProjectId ? { project: resolvedProjectId } : {}),
-            },
-          });
-        }}
         onRefreshProjects={() => projectsQuery.refresh()}
         workspaceProjectName={workspaceProjectName}
         creating={creating}
@@ -277,8 +266,6 @@ function PanelScaffold({
   pickerOpen,
   onPickerOpenChange,
   onChooseProject,
-  hasFullScreen,
-  onOpenFullScreen,
   onRefreshProjects,
   workspaceProjectName,
   creating,
@@ -298,8 +285,6 @@ function PanelScaffold({
   pickerOpen: boolean;
   onPickerOpenChange(open: boolean): void;
   onChooseProject(choice: ProjectChoice): void;
-  hasFullScreen: boolean;
-  onOpenFullScreen(): void;
   onRefreshProjects(): void;
   workspaceProjectName: string;
   creating: boolean;
@@ -476,21 +461,6 @@ function PanelScaffold({
                 onPress={() => onChooseProject(project.id)}
               />
             ))}
-            {hasFullScreen ? (
-              <>
-                <Text style={[ui.s.label, { paddingHorizontal: 8, paddingTop: 10 }]}>Multica</Text>
-                <PickerRow
-                  ui={ui}
-                  active={false}
-                  icon="Maximize2"
-                  label="Открыть Multica на весь экран"
-                  onPress={() => {
-                    onPickerOpenChange(false);
-                    onOpenFullScreen();
-                  }}
-                />
-              </>
-            ) : null}
           </ScrollView>
         </Modal.Content>
       </Modal>
