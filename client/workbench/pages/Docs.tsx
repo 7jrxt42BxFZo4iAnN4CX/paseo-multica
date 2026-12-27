@@ -818,9 +818,9 @@ function DocCommentsDrawer({
   );
   const runs = useQuery<DocTaskRun[]>(
     api,
-    `/api/docs/${docId}/task-runs`,
+    paseoMode ? null : `/api/docs/${docId}/task-runs`,
     { select: (data) => asList<DocTaskRun>(data, "tasks"), pollMs: 5000 },
-    `${workspaceId}:${docId}:runs`,
+    `${workspaceId}:${docId}:runs:${paseoMode ? "off" : "on"}`,
   );
   const [tab, setTab] = useState<"open" | "resolved">("open");
   const [anchor, setAnchor] = useState<DocAnchor | null>(null);
@@ -908,7 +908,8 @@ function DocCommentsDrawer({
     runs.refresh();
   };
 
-  const runsFor = (threadId: string) => (runs.data ?? []).filter((run) => run.doc_thread_id === threadId);
+  const runsFor = (threadId: string) =>
+    paseoMode ? [] : (runs.data ?? []).filter((run) => run.doc_thread_id === threadId);
 
   return (
     <View

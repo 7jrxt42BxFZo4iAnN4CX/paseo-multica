@@ -50,10 +50,6 @@ export function orderBoardStatuses<T extends BoardStatusLike>(
   out.sort((a, b) => {
     const rank = BUCKET_RANK[bucketOfCategory(String(a.category ?? ""))] - BUCKET_RANK[bucketOfCategory(String(b.category ?? ""))];
     if (rank !== 0) return rank;
-    // Built-in statuses anchor each section; custom statuses follow in workflow
-    // order so the default workflow really drives column order.
-    const builtin = Number(a.is_system !== true) - Number(b.is_system !== true);
-    if (builtin !== 0) return builtin;
     const aStep = stepOrder.get(a.key);
     const bStep = stepOrder.get(b.key);
     if (aStep !== undefined || bStep !== undefined) {

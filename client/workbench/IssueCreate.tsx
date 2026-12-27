@@ -196,6 +196,8 @@ export function CreateIssueModal({
   const [error, setError] = useState<string | null>(null);
   const [promptKey, setPromptKey] = useState(0);
   const wasOpen = useRef(false);
+  const pendingIssueRef = useRef<Issue | null>(pendingIssue);
+  pendingIssueRef.current = pendingIssue;
 
   const projectsQ = useQuery(
     api,
@@ -268,8 +270,9 @@ export function CreateIssueModal({
 
   useEffect(() => {
     if (open && !wasOpen.current) {
-      setMode(paseoMode && hostWorkspaceId ? "agent" : initialStatus ? "manual" : "agent");
-      setPrompt("");
+      const pending = pendingIssueRef.current;
+      setMode(pending ? "agent" : paseoMode && hostWorkspaceId ? "agent" : initialStatus ? "manual" : "agent");
+      setPrompt(pending ? (pending.description ?? "") : "");
       setTitle("");
       setDescription("");
       setStatus(initialStatus ?? "");
@@ -280,7 +283,6 @@ export function CreateIssueModal({
       setAttachments([]);
       setSentCount(0);
       setJustSent(false);
-      setPendingIssue(null);
       setBusy(false);
       setError(null);
       setPromptKey((value) => value + 1);
@@ -315,7 +317,15 @@ export function CreateIssueModal({
       : [{ key: "todo", name: t("Issues.7"), color: "#8b8b93", id: "todo", category: "unstarted" as const }]
   ).map((entry) => ({ value: entry.key, label: statusLabel(entry), color: entry.color }));
   const assigneeOptions = [
-    ...(hideUnassigned ? [] : [{ value: "", label: t("IssueDetail.69"), icon: "UserMinus" }]),
+    ...(hideUnassigned && !assignee
+      ? []
+      : [
+          {
+            value: "",
+            label: hideUnassigned ? t("PaseoPanel.101") : t("IssueDetail.69"),
+            icon: "UserMinus",
+          },
+        ]),
     ...(paseoMode ? [] : eligibleAgents.map((agent) => ({ value: `agent:${agent.id}`, label: agent.name, icon: "Bot" }))),
     ...(paseoMode ? [] : eligibleSquads.map((squad) => ({ value: `squad:${squad.id}`, label: squad.name, icon: "Users" }))),
     ...(membersQ.data ?? []).map((member) => {
@@ -342,7 +352,7 @@ export function CreateIssueModal({
         setPaseoTarget((current) =>
           current === "main" || current === "new" || agents.some((agent) => agent.id === current)
             ? current
-            : "main",
+            : "",
         );
       })
       .catch(() => {
@@ -457,6 +467,11 @@ export function CreateIssueModal({
         setError(t("PaseoPanel.63"));
         return;
       }
+      if (!paseoTarget.trim()) {
+        setBusy(false);
+        setError(t("PaseoPanel.47"));
+        return;
+      }
       const rawPrompt = withAttachmentLinks(prompt, readyAttachments).trim();
       if (!rawPrompt) {
         setBusy(false);
@@ -499,10 +514,9 @@ export function CreateIssueModal({
         issueRef = created;
         setPendingIssue(issueRef);
       }
-      const promptForPaseo = buildIssuePrompt(
-        { ...issueRef, description: rawPrompt || issueRef.description },
-        paseoNote,
-      );
+      // Retry must send exactly the issue content stored in Multica, not later
+      // unsaved edits from the form.
+      const promptForPaseo = buildIssuePrompt(issueRef, paseoNote);
       try {
         const dispatched = await dispatchIssueToPaseo({
           paseo,
@@ -647,7 +661,7 @@ export function CreateIssueModal({
     !failedAttachment &&
     (mode === "agent"
       ? paseoMode
-        ? paseoAvailable && Boolean(prompt.trim())
+        ? paseoAvailable && Boolean(paseoTarget.trim()) && Boolean(prompt.trim())
         : Boolean(actor && prompt.trim())
       : Boolean(title.trim()));
   const submitLabel = busy

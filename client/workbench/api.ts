@@ -1,4 +1,4 @@
-import { mergePolledPage } from "./pagination";
+import { dedupeItemsById, itemIdOf } from "./pagination";
 import { localizeError, t } from "./i18n";
 import { useRpc } from "@getpaseo/plugin/client";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -210,41 +210,72 @@ export function usePagedQuery<T = Record<string, unknown>>(
       else if (mode === "more") setLoadingMore(true);
       try {
         const parsed = JSON.parse(queryKey) as QueryParams;
-        const result = await api({
-          method: "GET",
-          path,
-          query: { ...parsed, limit: pageSize, offset: mode === "more" ? itemsRef.current.length : 0 },
-          serverId,
-          workspaceId,
-        });
-        if (!mounted.current || ticket !== seq.current) return;
-        if (result.ok) {
-          const list = asList<T>(result.data, ...keysRef.current);
-          const envelope =
-            result.data && typeof result.data === "object" && !Array.isArray(result.data)
-              ? (result.data as Record<string, unknown>)
-              : {};
-          const nextTotal = Number(envelope.total ?? NaN);
-          let merged: T[];
-          if (mode === "more") {
-            merged = [...itemsRef.current, ...list];
-          } else if (mode === "poll") {
-            // Refresh the first page only and keep the already loaded tail;
-            // polling must never drop pages the user scrolled to.
-            const totalKnown = Number.isFinite(nextTotal) && nextTotal <= list.length;
-            merged = mergePolledPage(itemsRef.current, list, pageSize, totalKnown);
-          } else {
-            merged = list;
+        const fetchPage = (offset: number, limit: number) =>
+          api({
+            method: "GET",
+            path,
+            query: { ...parsed, limit, offset },
+            serverId,
+            workspaceId,
+          });
+        if (mode === "poll") {
+          // Re-fetch the whole loaded range page by page so moved/deleted rows
+          // disappear and the next loadMore offset stays server-aligned.
+          const loadedCount = Math.max(itemsRef.current.length, pageSize);
+          const offsets: number[] = [];
+          for (let offset = 0; offset < loadedCount; offset += pageSize) offsets.push(offset);
+          if (offsets.length === 0) offsets.push(0);
+          const collected: T[] = [];
+          let lastTotal: number | null = null;
+          let errorMsg: string | null = null;
+          for (const offset of offsets) {
+            const result = await fetchPage(offset, pageSize);
+            if (!mounted.current || ticket !== seq.current) return;
+            if (!result.ok) {
+              errorMsg = result.error ?? t("api.1", { a: result.status });
+              break;
+            }
+            const list = asList<T>(result.data, ...keysRef.current);
+            const envelope =
+              result.data && typeof result.data === "object" && !Array.isArray(result.data)
+                ? (result.data as Record<string, unknown>)
+                : {};
+            const nextTotal = Number(envelope.total ?? NaN);
+            if (Number.isFinite(nextTotal)) lastTotal = nextTotal;
+            collected.push(...list);
+            if (list.length < pageSize) break;
+            if (lastTotal !== null && offset + list.length >= lastTotal) break;
           }
-          itemsRef.current = merged;
-          setRawItems(merged);
-          const serverTotal = Number.isFinite(nextTotal) ? nextTotal : merged.length;
-          setTotal(serverTotal);
-          setError(null);
-          // 计数场景：服务端无 OR 过滤时自动扫完全部页，得到完整客户端过滤计数
-          if (autoExhaust && merged.length < serverTotal) setTimeout(() => void runRef.current("more"), 0);
+          if (errorMsg) {
+            setError(errorMsg);
+          } else {
+            const fresh = dedupeItemsById(collected);
+            itemsRef.current = fresh;
+            setRawItems(fresh);
+            setTotal(lastTotal ?? fresh.length);
+            setError(null);
+          }
         } else {
-          setError(result.error ?? t("api.1", { a: result.status }));
+          const result = await fetchPage(mode === "more" ? itemsRef.current.length : 0, pageSize);
+          if (!mounted.current || ticket !== seq.current) return;
+          if (result.ok) {
+            const list = asList<T>(result.data, ...keysRef.current);
+            const envelope =
+              result.data && typeof result.data === "object" && !Array.isArray(result.data)
+                ? (result.data as Record<string, unknown>)
+                : {};
+            const nextTotal = Number(envelope.total ?? NaN);
+            const merged = mode === "more" ? dedupeItemsById([...itemsRef.current, ...list]) : dedupeItemsById(list);
+            itemsRef.current = merged;
+            setRawItems(merged);
+            const serverTotal = Number.isFinite(nextTotal) ? nextTotal : merged.length;
+            setTotal(serverTotal);
+            setError(null);
+            // 计数场景：服务端无 OR 过滤时自动扫完全部页，得到完整客户端过滤计数
+            if (autoExhaust && merged.length < serverTotal) setTimeout(() => void runRef.current("more"), 0);
+          } else {
+            setError(result.error ?? t("api.1", { a: result.status }));
+          }
         }
       } catch (cause) {
         if (mounted.current && ticket === seq.current) setError(cause instanceof Error ? cause.message : String(cause));

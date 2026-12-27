@@ -240,36 +240,48 @@ export function createHandlers() {
       call(`/api/issues/${input.issueId}/timeline?limit=200`),
       call(`/api/issues/${input.issueId}/comments?limit=200`),
     ]);
-    const asArr = (v: unknown): Record<string, unknown>[] => {
-      if (Array.isArray(v)) return v as Record<string, unknown>[];
+    const extractRows = (v: unknown, keys: string[]): { ok: boolean; rows: Record<string, unknown>[] } => {
+      if (Array.isArray(v)) {
+        return { ok: v.every((row) => !!row && typeof row === "object" && !Array.isArray(row)), rows: v as Record<string, unknown>[] };
+      }
       if (v && typeof v === "object") {
-        for (const key of ["tasks", "runs", "timeline", "entries", "items", "comments"]) {
+        for (const key of keys) {
           const inner = (v as Record<string, unknown>)[key];
-          if (Array.isArray(inner)) return inner as Record<string, unknown>[];
+          if (Array.isArray(inner)) {
+            return { ok: inner.every((row) => !!row && typeof row === "object" && !Array.isArray(row)), rows: inner as Record<string, unknown>[] };
+          }
         }
       }
-      return [];
+      return { ok: false, rows: [] };
     };
+    const runsData = extractRows(runsPart.data, ["tasks", "runs"]);
+    const timelineData = extractRows(timelinePart.data, ["timeline", "entries", "items"]);
+    const commentsData = extractRows(commentsPart.data, ["comments", "items"]);
+    const usageOk =
+      usagePart.ok &&
+      !!usagePart.data &&
+      typeof usagePart.data === "object" &&
+      !Array.isArray(usagePart.data);
     const clip = (v: unknown, n: number) => (typeof v === "string" ? v.slice(0, n) : v);
-    const runs = asArr(runsPart.data).map((r) => ({ ...r, result: r.result && typeof r.result === "object" ? { ...r.result, output: clip((r.result as Record<string, unknown>).output, 300) } : r.result }));
-    const timeline = asArr(timelinePart.data).map((e) => ({ ...e, details: e.details && typeof e.details === "object" ? { ...e.details, handoff_note: clip((e.details as Record<string, unknown>).handoff_note, 400) } : e.details }));
+    const runs = runsData.rows.map((r) => ({ ...r, result: r.result && typeof r.result === "object" ? { ...r.result, output: clip((r.result as Record<string, unknown>).output, 300) } : r.result }));
+    const timeline = timelineData.rows.map((e) => ({ ...e, details: e.details && typeof e.details === "object" ? { ...e.details, handoff_note: clip((e.details as Record<string, unknown>).handoff_note, 400) } : e.details }));
     let commentBudget = COMMENTS_CONTENT_BUDGET;
-    const comments = asArr(commentsPart.data).map((c) => {
+    const comments = commentsData.rows.map((c) => {
       if (typeof c.content !== "string") return { ...c };
       const content = c.content.slice(0, Math.min(COMMENT_CONTENT_LIMIT, commentBudget));
       commentBudget -= content.length;
       return { ...c, content };
     });
     const failed = {
-      runs: !runsPart.ok,
-      usage: !usagePart.ok,
-      timeline: !timelinePart.ok,
-      comments: !commentsPart.ok,
+      runs: !runsPart.ok || !runsData.ok,
+      usage: !usagePart.ok || !usageOk,
+      timeline: !timelinePart.ok || !timelineData.ok,
+      comments: !commentsPart.ok || !commentsData.ok,
     };
     const failedAny = failed.runs || failed.usage || failed.timeline || failed.comments;
     return {
       runs,
-      usage: usagePart.ok && usagePart.data && typeof usagePart.data === "object" && !Array.isArray(usagePart.data) ? (usagePart.data as Record<string, unknown>) : {},
+      usage: usageOk ? (usagePart.data as Record<string, unknown>) : {},
       timeline,
       comments,
       failed,
@@ -332,19 +344,26 @@ export function createHandlers() {
   // One global outbound cap for comment-count fetches across all RPC calls.
   let commentFetchActive = 0;
   const commentFetchWaiters: Array<() => void> = [];
-  const COMMENT_FETCH_WAITERS_MAX = 32;
   const acquireCommentFetch = (): Promise<boolean> => {
     if (commentFetchActive < 4) {
       commentFetchActive++;
       return Promise.resolve(true);
     }
-    if (commentFetchWaiters.length >= COMMENT_FETCH_WAITERS_MAX) return Promise.resolve(false);
     return new Promise<boolean>((resolve) => {
       commentFetchWaiters.push(() => {
         commentFetchActive++;
         resolve(true);
       });
     });
+  };
+  const markCommentRetry = (key: string) => {
+    commentCountRetryAt.delete(key);
+    commentCountRetryAt.set(key, Date.now() + COMMENT_COUNT_RETRY_MS);
+    while (commentCountRetryAt.size > COMMENT_COUNT_CACHE_MAX) {
+      const oldest = commentCountRetryAt.keys().next().value;
+      if (oldest === undefined) break;
+      commentCountRetryAt.delete(oldest);
+    }
   };
   const releaseCommentFetch = () => {
     commentFetchActive--;
@@ -379,11 +398,7 @@ export function createHandlers() {
       const existing = commentCountInflight.get(key);
       if (existing) return existing;
       const task = (async (): Promise<number | null> => {
-        const acquired = await acquireCommentFetch();
-        if (!acquired) {
-          commentCountRetryAt.set(key, Date.now() + COMMENT_COUNT_RETRY_MS);
-          return null;
-        }
+        await acquireCommentFetch();
         try {
           const result = await requestMultica({
             server,
@@ -395,18 +410,18 @@ export function createHandlers() {
             timeoutMs: 8000,
           });
           if (!result.ok) {
-            commentCountRetryAt.set(key, Date.now() + COMMENT_COUNT_RETRY_MS);
+            markCommentRetry(key);
             return null;
           }
           const count = parseCommentCount(result.data);
           if (count === null) {
-            commentCountRetryAt.set(key, Date.now() + COMMENT_COUNT_RETRY_MS);
+            markCommentRetry(key);
             return null;
           }
           commentCountRetryAt.delete(key);
           return count;
         } catch {
-          commentCountRetryAt.set(key, Date.now() + COMMENT_COUNT_RETRY_MS);
+          markCommentRetry(key);
           return null;
         } finally {
           releaseCommentFetch();
@@ -436,10 +451,7 @@ export function createHandlers() {
           const oldest = commentCountCache.keys().next().value;
           if (oldest !== undefined) commentCountCache.delete(oldest);
         }
-        if (commentCountRetryAt.size > COMMENT_COUNT_CACHE_MAX) {
-          const oldestRetry = commentCountRetryAt.keys().next().value;
-          if (oldestRetry !== undefined) commentCountRetryAt.delete(oldestRetry);
-        }
+
       }),
     );
     return { counts };

@@ -128,8 +128,10 @@ its own key, workspace and internal-route preference.
   workspace's verified main Paseo agent as a `steer` message; without a verified parent
   session the plugin refuses to guess and asks for an explicit session. In the full-screen
   console comments are saved to Multica only and a notice explains how to open the
-  workspace panel. Changing an issue's status/assignee in this mode clears Multica agent
-  assignees. Prompt text is localized through the same bilingual catalog.
+  workspace panel. Existing Multica agent/squad assignees are shown as hidden labels and can
+  be cleared explicitly from the detail selector; changing status alone does not rewrite
+  assignments. Prompt text is localized through the same bilingual catalog; Multica-provided
+  descriptions and parent comments are fenced as untrusted data in Paseo prompts.
 - **Display preferences** — daemon-side toggles in Settings → Display (with the Paseo-only
   mode switch in a separate **Paseo** card on the same tab): hide unassigned placeholders
   (an assigned issue can still be unassigned from the detail selector), hide project names

@@ -1,20 +1,13 @@
 import assert from "node:assert/strict";
-import { mergePolledPage } from "../client/workbench/pagination.ts";
+import { dedupeItemsById } from "../client/workbench/pagination.ts";
 import { orderBoardStatuses } from "../client/workbench/board-columns.ts";
 import { agentBelongsToWorkspace, selectMainAgent } from "../client/workbench/paseo-selection.ts";
 import { parseCommentCount } from "../server/comment-count.ts";
 import { issueCommentCountsRpc, issueInsightsRpc, taskLogRpc } from "../shared/contracts.ts";
 
-// Polling keeps already loaded pages instead of replacing them with page 1.
-const loaded = Array.from({ length: 50 }, (_, i) => ({ id: `i${i}` }));
-const refreshed = Array.from({ length: 25 }, (_, i) => ({ id: i === 0 ? "new" : `i${i}` }));
-const merged = mergePolledPage(loaded, refreshed, 25, false);
-assert.equal(merged.length, 51);
-assert.equal(merged[0].id, "new");
-assert.ok(merged.some((item) => item.id === "i24"), "old page boundary item must not be lost");
-assert.ok(merged.some((item) => item.id === "i49"));
-assert.equal(new Set(merged.map((item) => item.id)).size, merged.length);
-assert.deepEqual(mergePolledPage(loaded, refreshed.slice(0, 10), 25, true).length, 10);
+// Polling re-fetches loaded pages and dedupes overlapping rows by id.
+const merged = dedupeItemsById([{ id: "a" }, { id: "b" }, { id: "a" }, { id: "c" }]);
+assert.deepEqual(merged.map((item) => item.id), ["a", "b", "c"]);
 
 // Workflow columns: steps order wins, closed bucket last, missing statuses appended.
 const statuses = [
@@ -31,7 +24,7 @@ const statuses = [
 const steps = ["backlog", "todo", "in_progress", "in_review", "v1", "v2", "blocked", "done", "cancelled"].map((k) => ({ status_key: k }));
 assert.deepEqual(
   orderBoardStatuses(statuses, steps).map((s) => s.key),
-  ["backlog", "todo", "in_progress", "in_review", "blocked", "done", "cancelled", "v1", "v2"],
+  ["backlog", "todo", "in_progress", "in_review", "blocked", "done", "v1", "v2", "cancelled"],
 );
 // Workflow order inside a bucket must change the column order.
 const reordered = ["backlog", "todo", "blocked", "in_review", "in_progress", "done", "cancelled", "v1", "v2"].map((k) => ({ status_key: k }));

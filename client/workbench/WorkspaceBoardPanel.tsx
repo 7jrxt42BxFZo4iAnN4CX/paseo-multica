@@ -4,7 +4,7 @@ import { useWorkspace } from "@getpaseo/plugin/client";
 import { Icon, Loading, Modal } from "@getpaseo/plugin/client/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Modal as RNModal, Pressable, ScrollView, Text, View } from "react-native";
-import { asList, useQuery } from "./api";
+import { usePagedQuery } from "./api";
 import { Btn, Empty, ErrorNote, injectChrome, useUi } from "./bits";
 import { WorkbenchProvider, useWorkbench, type PageKey } from "./context";
 import { t } from "./i18n";
@@ -234,17 +234,19 @@ function PanelData({
   onCloseIssue(): void;
 }) {
   const ctx = useWorkbench();
-  const projectsQuery = useQuery<Project[]>(
+  const projectsQuery = usePagedQuery<Project>(
     ctx.api,
     "/api/projects",
     {
       query: { limit: 200 },
+      pageSize: 200,
       pollMs: 5000,
-      select: (data) => asList<Project>(data, "projects"),
+      autoExhaust: true,
     },
     `panel:projects:${workspaceId}:${ctx.server?.id ?? ""}:${ctx.workspaceId}`,
+    "projects",
   );
-  const projects = projectsQuery.data ?? [];
+  const projects = projectsQuery.items;
   const autoMatch = useMemo(() => matchProject(projects, names), [projects, names]);
   const autoProject = autoMatch.project;
   const resolvedProject = useMemo(() => {
@@ -253,13 +255,11 @@ function PanelData({
     return projects.find((project) => project.id === choice) ?? null;
   }, [choice, autoProject, projects]);
   const projectsLoading = projectsQuery.loading && projects.length === 0;
-  const unresolvedExplicit = choice !== "auto" && choice !== "all" && !projectsLoading && !projectsQuery.error && !resolvedProject;
-  const ambiguousAuto = choice === "auto" && !projectsLoading && !projectsQuery.error && autoMatch.ambiguous;
-  // Never render the unfiltered board while a non-"all" selection is loading or
-  // its project list failed: that would expose every workspace issue.
+  // Never render the unfiltered board while a non-"all" selection is loading,
+  // failed or unresolved (missing/ambiguous auto match): that would expose
+  // every workspace issue.
   const projectBlocked =
-    choice !== "all" &&
-    (projectsLoading || Boolean(projectsQuery.error) || unresolvedExplicit || ambiguousAuto);
+    choice !== "all" && (projectsLoading || Boolean(projectsQuery.error) || !resolvedProject || autoMatch.ambiguous);
 
   const creatingRef = useRef(creating);
   creatingRef.current = creating;
@@ -511,12 +511,28 @@ function PanelScaffold({
                 icon="FolderKanban"
                 title={t("PaseoPanel.103")}
                 description={t("PaseoPanel.102")}
-                action={<Btn ui={ui} label={t("PaseoPanel.12")} icon="FolderKanban" onPress={() => onPickerOpenChange(true)} />}
+                action={
+                  <View style={[ui.s.row, { gap: 8, flexWrap: "wrap", justifyContent: "center" }]}>
+                    <Btn ui={ui} label={t("PaseoPanel.12")} icon="FolderKanban" onPress={() => onPickerOpenChange(true)} />
+                    {workspaceProjectName ? (
+                      <Btn
+                        ui={ui}
+                        label={creating ? t("PaseoPanel.11") : t("PaseoPanel.10", { a: workspaceProjectName })}
+                        icon="Plus"
+                        busy={creating}
+                        onPress={onCreateProject}
+                      />
+                    ) : null}
+                  </View>
+                }
               />
             )}
           </View>
         ) : page === "issue" && issueId && !ctx.issuePopup ? (
-          <IssueDetailPage key={issueId} issueId={issueId} />
+          <IssueDetailPage
+            key={`${ctx.server?.id ?? ""}:${ctx.workspaceId}:${issueId}`}
+            issueId={issueId}
+          />
         ) : (
           <IssuesPage
             key={`${ctx.workspaceId}:${resolvedProject?.id ?? "all"}`}
@@ -528,7 +544,7 @@ function PanelScaffold({
         )}
       </View>
 
-      {ctx.issuePopup && page === "issue" && issueId ? (
+      {!projectBlocked && ctx.issuePopup && page === "issue" && issueId ? (
         <RNModal transparent visible animationType="fade" onRequestClose={onCloseIssue}>
           <View
             style={{
@@ -560,7 +576,11 @@ function PanelScaffold({
               }}
             >
               {noticeBar}
-              <IssueDetailPage key={issueId} issueId={issueId} onClose={onCloseIssue} />
+              <IssueDetailPage
+                key={`${ctx.server?.id ?? ""}:${ctx.workspaceId}:${issueId}`}
+                issueId={issueId}
+                onClose={onCloseIssue}
+              />
             </View>
           </View>
         </RNModal>

@@ -56,6 +56,17 @@ const PRIORITIES = ["urgent", "high", "medium", "low", "none"] as const;
 
 export function IssueDetailPage({ issueId, onClose }: { issueId: string; onClose?: () => void }) {
   const ctx = useWorkbench();
+  return (
+    <IssueDetailInner
+      key={`${ctx.server?.id ?? ""}:${ctx.workspaceId}:${issueId}`}
+      issueId={issueId}
+      onClose={onClose}
+    />
+  );
+}
+
+function IssueDetailInner({ issueId, onClose }: { issueId: string; onClose?: () => void }) {
+  const ctx = useWorkbench();
   const {
     theme,
     compact,
@@ -88,6 +99,11 @@ export function IssueDetailPage({ issueId, onClose }: { issueId: string; onClose
   const sendingRef = useRef(false);
   const [mentionFor, setMentionFor] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [pendingRelay, setPendingRelay] = useState<{
+    text: string;
+    parentComment: { id: string; content: string } | null;
+    error: string;
+  } | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [editTitle, setEditTitle] = useState("");
   const [editDescription, setEditDescription] = useState("");
@@ -189,9 +205,36 @@ export function IssueDetailPage({ issueId, onClose }: { issueId: string; onClose
 
   useEffect(() => {
     if (!issueId || insights.loading || insights.loadedFor !== issueId) return;
-    const count = typeof totalComments === "number" ? totalComments : insights.comments.length;
-    markCommentsSeen(seenCommentKey(ctx.server?.id, ctx.workspaceId, issueId), count);
-  }, [issueId, insights.loading, insights.loadedFor, insights.comments.length, totalComments, ctx.server?.id, ctx.workspaceId]);
+    // Only a confirmed full server count may advance the seen marker; the
+    // insights list is capped at 200 comments and would shrink a long thread.
+    if (typeof totalComments !== "number") return;
+    markCommentsSeen(seenCommentKey(ctx.server?.id, ctx.workspaceId, issueId), totalComments);
+  }, [issueId, insights.loading, insights.loadedFor, totalComments, ctx.server?.id, ctx.workspaceId]);
+  const retryRelay = async () => {
+    if (!pendingRelay || !issue || !hostWorkspaceId) return;
+    try {
+      const relayed = await relayCommentToMain({
+        paseo,
+        workspaceId: hostWorkspaceId,
+        parentAgentId: hostParentAgentId,
+        issue,
+        comment: pendingRelay.text,
+        parentComment: pendingRelay.parentComment,
+      });
+      setPendingRelay(null);
+      if (relayed.agentId) {
+        const who = relayed.title ? `: ${relayed.title}` : "";
+        toast.show(t(pendingRelay.parentComment ? "PaseoPanel.53" : "PaseoPanel.54", { a: who }), {
+          variant: "success",
+        });
+      }
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : String(cause);
+      setPendingRelay((prev) => (prev ? { ...prev, error: message } : prev));
+      toast.error(t("PaseoPanel.55", { a: message }));
+    }
+  };
+
   const triggerOf = (task: ActiveTask): string | null => {
     const att = runs.find((run) => run.id === task.id)?.attribution ?? task.attribution ?? null;
     return att?.evidence?.kind === "comment" ? (att.evidence.ref_id ?? null) : null;
@@ -342,15 +385,16 @@ export function IssueDetailPage({ issueId, onClose }: { issueId: string; onClose
               parentComment,
             });
             if (relayed.agentId) {
+              setPendingRelay(null);
               const who = relayed.title ? `: ${relayed.title}` : "";
               toast.show(t(parentId ? "PaseoPanel.53" : "PaseoPanel.54", { a: who }), {
                 variant: "success",
               });
             }
           } catch (cause) {
-            toast.error(
-              t("PaseoPanel.55", { a: cause instanceof Error ? cause.message : String(cause) }),
-            );
+            const message = cause instanceof Error ? cause.message : String(cause);
+            setPendingRelay({ text: draft, parentComment, error: message });
+            toast.error(t("PaseoPanel.55", { a: message }));
           }
         }
       } else {
@@ -464,7 +508,12 @@ export function IssueDetailPage({ issueId, onClose }: { issueId: string; onClose
       <View style={{ padding: 16 }}>
         <ErrorNote ui={ui} message={issueQuery.error} onRetry={issueQuery.refresh} />
         <View style={{ marginTop: 10 }}>
-          <Btn ui={ui} label={t("IssueDetail.32")} icon="ArrowLeft" onPress={() => navigate("issues")} />
+          <Btn
+            ui={ui}
+            label={onClose ? t("Execution.32") : t("IssueDetail.32")}
+            icon={onClose ? "X" : "ArrowLeft"}
+            onPress={() => (onClose ? onClose() : navigate("issues"))}
+          />
         </View>
       </View>
     );
@@ -590,6 +639,12 @@ export function IssueDetailPage({ issueId, onClose }: { issueId: string; onClose
     <>
       {insights.failed.runs || insights.failed.usage || insights.failed.timeline || insights.failed.comments ? (
         <ErrorNote ui={ui} message={t("PaseoPanel.116")} onRetry={insights.refresh} />
+      ) : null}
+      {pendingRelay ? (
+        <View style={[ui.s.panel, { padding: 10, gap: 8 }]}>
+          <Text style={ui.s.tiny}>{t("PaseoPanel.120", { a: pendingRelay.error })}</Text>
+          <Btn ui={ui} label={t("PaseoPanel.121")} icon="Send" onPress={() => void retryRelay()} />
+        </View>
       ) : null}
       {paseoMode && !hostWorkspaceId ? (
         <View style={[ui.s.panel, { padding: 10 }]}>
@@ -910,12 +965,7 @@ export function IssueDetailPage({ issueId, onClose }: { issueId: string; onClose
             value={issue.status}
             disabled={busy}
             onChange={(next) => {
-              const body: Record<string, unknown> = { status: next };
-              if (paseoMode && (issue.assignee_type === "agent" || issue.assignee_type === "squad")) {
-                body.assignee_type = null;
-                body.assignee_id = null;
-              }
-              void updateIssue(body, t("IssueDetail.96"));
+              void updateIssue({ status: next }, t("IssueDetail.96"));
             }}
             options={statuses.map((entry) => ({ value: entry.key, label: statusLabel(entry), color: entry.color }))}
           />

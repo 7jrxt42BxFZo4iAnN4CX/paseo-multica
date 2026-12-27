@@ -201,10 +201,11 @@ export interface ResolvedServer {
 
 export async function resolveServer(serverId?: string): Promise<ResolvedServer> {
   const state = await load();
-  const target =
-    (serverId ? state.servers.find((server) => server.id === serverId) : undefined) ??
-    state.servers.find((server) => server.id === state.activeServerId) ??
-    state.servers[0];
+  // An explicitly requested connection must never fall back to another server
+  // (e.g. the active one after the requested connection was deleted elsewhere).
+  const target = serverId
+    ? state.servers.find((server) => server.id === serverId)
+    : state.servers.find((server) => server.id === state.activeServerId) ?? state.servers[0];
   if (!target) throw new Error("err.no_server");
   return {
     id: target.id,

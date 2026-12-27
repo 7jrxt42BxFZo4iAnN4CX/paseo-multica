@@ -166,10 +166,6 @@ export function IssuesPage({
           const target = columnsRef.current.find((column) => column.key === targetKey);
           if (!target) return;
           const body: Record<string, unknown> = { status: target.status };
-          if (paseoMode && (prev.issue.assignee_type === "agent" || prev.issue.assignee_type === "squad")) {
-            body.assignee_type = null;
-            body.assignee_id = null;
-          }
           const result = await api({
             method: "PUT",
             path: `/api/issues/${prev.issue.id}`,
@@ -300,7 +296,7 @@ export function IssuesPage({
   const boardTotal = useQuery(
     api,
     mode === "board" ? "/api/issues" : null,
-    { query: { ...request, limit: 1 }, select: (data) => num(asRecord(data).total, 0) },
+    { query: { ...request, limit: 1 }, pollMs: 4000, select: (data) => num(asRecord(data).total, 0) },
     `${listKey}:boardtotal`,
   );
   const projects = useQuery(
@@ -337,7 +333,7 @@ export function IssuesPage({
       if (id) map.set(id, { name: str(person.name ?? raw.name) || t("Execution.11"), url: str(person.avatar_url) || null });
     }
     return map;
-  }, [agents.data, members.data]);
+  }, [agents.data, members.data, paseoMode]);
   const activeProject = projectId ? projectMap.get(projectId) : null;
   const title = VIEW_LABEL[view] ? t(VIEW_LABEL[view]) : t("Nav.20");
 

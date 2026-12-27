@@ -71,7 +71,8 @@ cloud (`https://api.multica.ai`) and any self-hosted Multica server.
   issues and comments are dispatched to Paseo agents (verified main agent of that
   workspace, new session or explicitly chosen existing session) and comment replies are
   relayed to the workspace's main Paseo agent. Without a verified parent session the
-  plugin asks for an explicit choice instead of guessing. In the full-screen console the
+  plugin asks for an explicit choice instead of guessing; Multica-provided text is fenced as
+  untrusted context in prompts, and a failed relay can be retried without reposting the comment. In the full-screen console the
   mode hides Multica agents but comments are saved to Multica only and a notice says so.
 - **Live updates & display** — issue columns/lists and the open issue refresh automatically
   (4 s polling, keeping already loaded pages), statuses/workflows refresh every 10 s,

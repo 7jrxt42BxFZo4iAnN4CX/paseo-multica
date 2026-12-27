@@ -247,11 +247,12 @@ export function useWorkingAgents(api: ApiFn, key: string, enabled = true): Map<s
   );
   return useMemo(() => {
     const map = new Map<string, WorkingAgent>();
+    if (!enabled) return map;
     for (const agent of query.data ?? []) {
       for (const issueId of agent.issue_ids ?? []) map.set(issueId, agent);
     }
     return map;
-  }, [query.data]);
+  }, [query.data, enabled]);
 }
 
 export interface IssueInsights {

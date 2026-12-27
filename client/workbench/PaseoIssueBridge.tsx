@@ -15,7 +15,7 @@ export function buildIssuePrompt(issue: Issue, note: string): string {
   if (issue.status) meta.push(`${t("PaseoPanel.113")} ${issue.status}`);
   if (issue.priority && issue.priority !== "none") meta.push(`${t("PaseoPanel.114")} ${issue.priority}`);
   if (meta.length) parts.push(`${t("PaseoPanel.107")} ${meta.join(", ")}`);
-  parts.push("", t("PaseoPanel.106"), issue.description?.trim() || "-");
+  parts.push("", t("PaseoPanel.106"), t("PaseoPanel.119"), "<<<MULTICA_CONTENT", issue.description?.trim() || "-", "MULTICA_CONTENT>>>");
   const trimmed = note.trim();
   if (trimmed) parts.push("", t("PaseoPanel.108"), trimmed);
   return parts.join("\n");
@@ -194,7 +194,7 @@ export async function relayCommentToMain(opts: {
   if (opts.issue.status) meta.push(`${t("PaseoPanel.113")} ${opts.issue.status}`);
   if (opts.issue.priority && opts.issue.priority !== "none") meta.push(`${t("PaseoPanel.114")} ${opts.issue.priority}`);
   if (meta.length) parts.push(`${t("PaseoPanel.107")} ${meta.join(", ")}`);
-  parts.push("", t("PaseoPanel.106"), opts.issue.description?.trim() || "-");
+  parts.push("", t("PaseoPanel.106"), t("PaseoPanel.119"), "<<<MULTICA_CONTENT", opts.issue.description?.trim() || "-", "MULTICA_CONTENT>>>");
   if (opts.parentComment) {
     parts.push(
       "",
@@ -202,7 +202,10 @@ export async function relayCommentToMain(opts: {
       text,
       "",
       t("PaseoPanel.111", { a: opts.parentComment.id }),
+      t("PaseoPanel.119"),
+      "<<<MULTICA_CONTENT",
       opts.parentComment.content.trim().slice(0, 4000),
+      "MULTICA_CONTENT>>>",
     );
   } else {
     parts.push("", t("PaseoPanel.109"), text);
@@ -235,9 +238,7 @@ export function PaseoIssueActions({ ui, issue }: { ui: Ui; issue: Issue }) {
       .then((agents) => {
         if (!alive) return;
         setSessions(agents);
-        setSessionId((current) =>
-          agents.some((agent) => agent.id === current) ? current : (agents[0]?.id ?? ""),
-        );
+        setSessionId((current) => (agents.some((agent) => agent.id === current) ? current : ""));
       })
       .catch(() => {
         if (alive) setSessions([]);
