@@ -113,7 +113,7 @@ its own key, workspace and internal-route preference.
   posted in the plugin are relayed to the workspace's main Paseo agent as a `steer`
   message; changing an issue's status/assignee in this mode clears Multica agent
   assignees. Multica's own agent API is not called by the plugin in this mode.
-- **Display preferences** — daemon-side toggles in Settings → Connections → Display:
+- **Display preferences** — daemon-side toggles in Settings → Display (with the Paseo-only mode switch in a separate **Paseo** card on the same tab):
   hide unassigned placeholders, hide project names on cards, hide the toolbar **New**
   button, open issue detail in a popup, show priority as colored dots, render
   MCP-authored comments (`actor_source: "mcp"`) with the author name replaced by a red

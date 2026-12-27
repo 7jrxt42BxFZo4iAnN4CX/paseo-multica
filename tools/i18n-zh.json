@@ -1192,5 +1192,9 @@
   "Issues.155": "{{a}}小时",
   "Issues.156": "{{a}}天",
   "index.client.25": "打开此工作区的 Multica 看板",
-  "index.client.26": "打开此工作区的 Multica 看板"
+  "index.client.26": "打开此工作区的 Multica 看板",
+  "PaseoPanel.97": "Paseo",
+  "PaseoPanel.98": "暂无评论。",
+  "PaseoPanel.99": "写下评论…（Enter 发送）",
+  "PaseoPanel.100": "写下评论…"
 }

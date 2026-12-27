@@ -1192,5 +1192,9 @@
   "Issues.155": "{{a}}h",
   "Issues.156": "{{a}}d",
   "index.client.25": "Open Multica board for this workspace",
-  "index.client.26": "Open the Multica board for this workspace"
+  "index.client.26": "Open the Multica board for this workspace",
+  "PaseoPanel.97": "Paseo",
+  "PaseoPanel.98": "No comments yet.",
+  "PaseoPanel.99": "Leave a comment… (Enter to send)",
+  "PaseoPanel.100": "Write a comment…"
 }

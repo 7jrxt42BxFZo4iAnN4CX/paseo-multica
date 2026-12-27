@@ -1261,7 +1261,11 @@ export const resources = {
     "93": "MCP comment avatars hidden",
     "94": "MCP comment avatars shown",
     "95": "Issue created — retry sending to Paseo",
-    "96": "selected session"
+    "96": "selected session",
+    "97": "Paseo",
+    "98": "No comments yet.",
+    "99": "Leave a comment… (Enter to send)",
+    "100": "Write a comment…"
   }
 },
   "zh-CN": {
@@ -2525,7 +2529,11 @@ export const resources = {
     "93": "已隐藏 MCP 评论头像",
     "94": "已显示 MCP 评论头像",
     "95": "任务已创建 — 重试发送到 Paseo",
-    "96": "所选会话"
+    "96": "所选会话",
+    "97": "Paseo",
+    "98": "暂无评论。",
+    "99": "写下评论…（Enter 发送）",
+    "100": "写下评论…"
   }
 },
 } as const;

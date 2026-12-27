@@ -1206,7 +1206,7 @@ function CommentComposer({
         onChangeText={onChangeText}
         multiline
         maxLength={20000}
-        placeholder={t("Docs.67")}
+        placeholder={allowMentions ? t("Docs.67") : t("PaseoPanel.100")}
         placeholderTextColor={ui.c.faint}
         style={[ui.s.input, { minHeight: 60, maxHeight: 160, fontSize: 13, padding: 8 }]}
       />

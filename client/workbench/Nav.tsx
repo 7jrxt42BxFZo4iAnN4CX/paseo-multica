@@ -534,6 +534,7 @@ function SettingsNav() {
   const links = [
     { label: t("Nav.46"), icon: "Plug", tab: "connection" },
     { label: t("Nav.47"), icon: "Layers", tab: "workspace" },
+    { label: t("PaseoPanel.20"), icon: "SlidersHorizontal", tab: "display" },
     { label: t("Nav.48"), icon: "Terminal", tab: "api" },
     { label: t("Nav.16"), icon: "CircleUser", tab: "account" },
   ];

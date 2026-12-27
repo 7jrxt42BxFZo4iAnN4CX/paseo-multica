@@ -725,7 +725,9 @@ export function IssueDetailPage({ issueId, onClose }: { issueId: string; onClose
           </View>
         ) : comments.length === 0 ? (
           <View style={ui.s.panel}>
-            <Text style={[ui.s.tiny, { padding: 16 }]}>{t("IssueDetail.56")}</Text>
+            <Text style={[ui.s.tiny, { padding: 16 }]}>
+              {paseoMode ? t("PaseoPanel.98") : t("IssueDetail.56")}
+            </Text>
             {!paseoMode
               ? activeTasks.map((task) => (
                   <RunningResponseRow key={task.id} ui={ui} task={task} agent={agentOf(task)} onOpenLog={setRunLogId} onStop={setStopTask} />
@@ -864,7 +866,7 @@ export function IssueDetailPage({ issueId, onClose }: { issueId: string; onClose
       ui={ui}
       value={drafts.root ?? ""}
       onChangeText={(text) => setDrafts((prev) => ({ ...prev, root: text }))}
-      placeholder={t("IssueDetail.63")}
+      placeholder={paseoMode ? t("PaseoPanel.99") : t("IssueDetail.63")}
       busy={sendingKey === "root"}
       agents={agents}
       allowMentions={!paseoMode}

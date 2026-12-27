@@ -73,7 +73,7 @@ export function Shell() {
         ) : page === "autopilot" ? (
           <AutomationPage key={params.filter ?? "all"} initialFilter={params.filter as Filter} />
         ) : (
-          <SettingsPage key={params.tab ?? "connection"} initialTab={params.tab as "connection" | "workspace" | "account" | "api"} />
+          <SettingsPage key={params.tab ?? "connection"} initialTab={params.tab as "connection" | "workspace" | "display" | "account" | "api"} />
         )}
       </View>
 

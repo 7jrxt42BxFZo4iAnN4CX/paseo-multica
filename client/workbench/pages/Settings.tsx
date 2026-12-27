@@ -24,7 +24,9 @@ import { AccountSettings, WorkspaceMembersSettings } from "../SettingsSections";
 import { ApiExplorerPage } from "./ApiExplorer";
 import { openExternalUrl } from "@getpaseo/plugin/client";
 
-export function SettingsPage({ initialTab }: { initialTab?: "connection" | "workspace" | "account" | "api" }) {
+type SettingsTab = "connection" | "workspace" | "display" | "api" | "account";
+
+export function SettingsPage({ initialTab }: { initialTab?: SettingsTab }) {
   const ctx = useWorkbench();
   const { theme, compact, connections, server, servers, user, workspaces, workspaceId, toast, locale, density } = ctx;
   const override = useLocaleOverride();
@@ -38,7 +40,7 @@ export function SettingsPage({ initialTab }: { initialTab?: "connection" | "work
   const testRpc = useRpc(connectionsTestRpc);
   const prefRpc = useRpc(preferencesSaveRpc);
 
-  const [tab, setTab] = useState<"connection" | "workspace" | "account" | "api">(initialTab ?? "connection");
+  const [tab, setTab] = useState<SettingsTab>(initialTab ?? "connection");
   const [editing, setEditing] = useState<ServerView | "new" | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState<ServerView | null>(null);
@@ -257,6 +259,7 @@ export function SettingsPage({ initialTab }: { initialTab?: "connection" | "work
           options={[
             { value: "connection", label: t("Settings.7"), icon: "Plug" },
             { value: "workspace", label: t("Nav.47"), icon: "Users" },
+            { value: "display", label: t("PaseoPanel.20"), icon: "SlidersHorizontal" },
             { value: "api", label: t("Nav.48"), icon: "Terminal" },
             { value: "account", label: t("Nav.16"), icon: "User" },
           ] as const}
@@ -419,7 +422,7 @@ export function SettingsPage({ initialTab }: { initialTab?: "connection" | "work
 
       {tab === "account" ? <AccountSettings /> : null}
 
-      {tab === "connection" ? (
+      {tab === "display" ? (
       <>
       <Card ui={ui} style={{ gap: 10 }}>
         <Text style={ui.s.h2}>{t("PaseoPanel.20")}</Text>
@@ -620,7 +623,10 @@ export function SettingsPage({ initialTab }: { initialTab?: "connection" | "work
             <View style={{ width: 19, height: 19, borderRadius: 10, backgroundColor: connections?.hideMcpAvatar ? ui.c.accentFg : ui.c.muted }} />
           </View>
         </Pressable>
-        <Divider ui={ui} />
+      </Card>
+
+      <Card ui={ui} style={{ gap: 10 }}>
+        <Text style={ui.s.h2}>{t("PaseoPanel.97")}</Text>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t("PaseoPanel.33")}
@@ -647,7 +653,11 @@ export function SettingsPage({ initialTab }: { initialTab?: "connection" | "work
           </View>
         </Pressable>
       </Card>
+      </>
+      ) : null}
 
+      {tab === "connection" ? (
+      <>
       <Card ui={ui} style={{ gap: 10 }}>
         <Text style={ui.s.h2}>{t("Settings.29")}</Text>
         <Pressable
