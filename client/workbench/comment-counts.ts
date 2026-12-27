@@ -95,7 +95,7 @@ export function useCommentCounts(issueIds: string[], version: number | string): 
       }
     };
     void load();
-    const timer = setInterval(() => void load(), 6000);
+    const timer = setInterval(() => void load(), 4000);
     return () => {
       alive = false;
       clearInterval(timer);

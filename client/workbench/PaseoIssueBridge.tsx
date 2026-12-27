@@ -17,10 +17,6 @@ export function buildIssuePrompt(issue: Issue, note: string): string {
   parts.push("", "Описание:", issue.description?.trim() || "(пусто)");
   const trimmed = note.trim();
   if (trimmed) parts.push("", "Комментарий от пользователя:", trimmed);
-  parts.push(
-    "",
-    "Отметь работу в Multica через MCP-инструменты (update_issue/add_comment): переведи задачу в in_progress, по завершении добавь комментарий с результатом и переведи в in_review.",
-  );
   return parts.join("\n");
 }
 
@@ -182,17 +178,9 @@ export async function relayCommentToMain(opts: {
       "",
       `Отвечает на комментарий ${opts.parentComment.id}:`,
       opts.parentComment.content.trim().slice(0, 4000),
-      "",
-      `Ответь на этот комментарий в Multica через MCP add_comment (parent_comment_id: "${opts.parentComment.id}") и при необходимости обнови задачу через update_issue.`,
     );
   } else {
-    parts.push(
-      "",
-      "Новый комментарий пользователя в задаче:",
-      text,
-      "",
-      "Ответь на комментарий в Multica через MCP add_comment и при необходимости обнови задачу через update_issue.",
-    );
+    parts.push("", "Новый комментарий пользователя в задаче:", text);
   }
   return sendPromptToMain({
     paseo: opts.paseo,
