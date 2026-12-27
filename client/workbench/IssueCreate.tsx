@@ -157,9 +157,15 @@ export function CreateIssueModal({
     paseoMode,
     hostWorkspaceId,
     hostParentAgentId,
+    density,
   } = useWorkbench();
   const paseo = usePaseo();
   const ui = useUi(theme, compact);
+  const dk = density === "dense" ? 2 : density === "compact" ? 1 : 0;
+  const modalContentStyle = {
+    padding: dk === 2 ? 12 : dk === 1 ? 16 : 24,
+    gap: dk === 2 ? 8 : dk === 1 ? 10 : 16,
+  };
   const paseoAvailable = paseoMode && Boolean(hostWorkspaceId);
   const [paseoAgents, setPaseoAgents] = useState<WorkspaceAgent[]>([]);
   const [paseoTarget, setPaseoTarget] = useState<string>("main");
@@ -648,8 +654,8 @@ export function CreateIssueModal({
         if (!next) onClose();
       }}
     >
-      <Modal.Content>
-        <View style={{ gap: 12 }}>
+      <Modal.Content contentContainerStyle={modalContentStyle}>
+        <View style={{ gap: dk === 2 ? 8 : dk === 1 ? 10 : 12 }}>
           {mode === "agent" ? (
             <>
               {paseoMode ? (
@@ -679,7 +685,7 @@ export function CreateIssueModal({
                       multiline
                       placeholder={t("PaseoPanel.85")}
                       placeholderTextColor={ui.c.faint}
-                      style={[ui.s.input, ui.s.inputMulti, { minHeight: 70 }]}
+                      style={[ui.s.input, ui.s.inputMulti, { minHeight: dk === 2 ? 42 : dk === 1 ? 56 : 70, paddingTop: dk ? 6 : 10 }]}
                     />
                   </View>
                 </View>
@@ -722,7 +728,7 @@ export function CreateIssueModal({
                 autoFocus={mode === "agent"}
                 placeholder={t("CreateIssue.promptPlaceholder")}
                 placeholderTextColor={ui.c.faint}
-                style={[ui.s.input, ui.s.inputMulti, { minHeight: 150 }]}
+                style={[ui.s.input, ui.s.inputMulti, { minHeight: dk === 2 ? 70 : dk === 1 ? 100 : 150, paddingTop: dk ? 6 : 10 }]}
               />
               {attachments.length > 0 ? (
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
@@ -837,8 +843,8 @@ export function CreateIssueModal({
               flexWrap: "wrap",
               alignItems: "center",
               justifyContent: "space-between",
-              gap: 10,
-              paddingTop: 10,
+              gap: dk ? 6 : 10,
+              paddingTop: dk ? 6 : 10,
               borderTopWidth: 1,
               borderTopColor: ui.c.line,
             }}

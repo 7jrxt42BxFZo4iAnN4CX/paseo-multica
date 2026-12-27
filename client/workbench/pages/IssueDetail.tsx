@@ -74,6 +74,11 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
   } = ctx;
   const paseo = usePaseo();
   const ui = useUi(theme, compact);
+  const dk = density === "dense" ? 2 : density === "compact" ? 1 : 0;
+  const modalContentStyle = {
+    padding: dk === 2 ? 12 : dk === 1 ? 16 : 24,
+    gap: dk === 2 ? 8 : dk === 1 ? 10 : 16,
+  };
   const key = `${workspaceId}:${bump}`;
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [mentions, setMentions] = useState<Record<string, { id: string; name: string }[]>>({});
@@ -569,7 +574,14 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
   const content = (
     <>
       <View style={{ gap: 8 }}>
-        <Text style={{ color: ui.c.fg, fontSize: compact ? 20 : 24, fontWeight: "600", lineHeight: compact ? 28 : 32 }}>
+        <Text
+          style={{
+            color: ui.c.fg,
+            fontSize: dk === 2 ? 17 : dk === 1 ? 18 : compact ? 20 : 24,
+            fontWeight: "600",
+            lineHeight: dk === 2 ? 23 : dk === 1 ? 25 : compact ? 28 : 32,
+          }}
+        >
           {issue.title}
         </Text>
         <View style={[ui.s.row, { gap: 10, flexWrap: "wrap" }]}>
@@ -1060,8 +1072,8 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
           ui.s.row,
           {
             gap: 6,
-            paddingHorizontal: compact ? 10 : 16,
-            height: 48,
+            paddingHorizontal: compact ? (dk === 2 ? 8 : 10) : dk === 2 ? 8 : dk === 1 ? 12 : 16,
+            height: dk === 2 ? 36 : dk === 1 ? 40 : 48,
             borderBottomWidth: StyleSheet.hairlineWidth,
             borderBottomColor: ui.c.line,
             backgroundColor: ui.c.canvas,
@@ -1137,8 +1149,16 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
             </View>
           </View>
           <ScrollView
-            style={{ width: narrow ? 224 : 248, flexGrow: 0, flexShrink: 0 }}
-            contentContainerStyle={{ padding: 14, paddingBottom: 28, gap: 14 }}
+            style={{
+              width: dk === 2 ? (narrow ? 196 : 210) : dk === 1 ? (narrow ? 210 : 228) : narrow ? 224 : 248,
+              flexGrow: 0,
+              flexShrink: 0,
+            }}
+            contentContainerStyle={{
+              padding: dk === 2 ? 8 : dk === 1 ? 10 : 14,
+              paddingBottom: dk === 2 ? 16 : dk === 1 ? 20 : 28,
+              gap: dk === 2 ? 8 : dk === 1 ? 10 : 14,
+            }}
           >
             {panel}
           </ScrollView>
@@ -1151,7 +1171,7 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
         open={labelsOpen}
         onOpenChange={setLabelsOpen}
       >
-        <Modal.Content>
+        <Modal.Content contentContainerStyle={modalContentStyle}>
           <ScrollView style={{ maxHeight: 380 }} contentContainerStyle={{ gap: 2 }}>
             {allLabelsQuery.loading && availableLabels.length === 0 ? <LoadingRow ui={ui} /> : null}
             {!allLabelsQuery.loading && availableLabels.length === 0 ? (
@@ -1184,7 +1204,7 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
         open={editOpen}
         onOpenChange={setEditOpen}
       >
-        <Modal.Content>
+        <Modal.Content contentContainerStyle={modalContentStyle}>
           <ScrollView style={{ maxHeight: 460 }} contentContainerStyle={{ gap: 12 }}>
             <Field ui={ui} label={t("IssueDetail.110")} value={editTitle} onChangeText={setEditTitle} placeholder={t("IssueDetail.111")} />
             <Field
@@ -1209,7 +1229,7 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
       >
-        <Modal.Content>
+        <Modal.Content contentContainerStyle={modalContentStyle}>
           <View style={{ gap: 12 }}>
             <Text style={ui.s.body}>{t("IssueDetail.117")} {issue.identifier}{t("IssueDetail.118")}</Text>
             {children.length > 0 ? <Text style={ui.s.muted}>{t("IssueDetail.152", { a: children.length })}</Text> : null}
@@ -1247,7 +1267,7 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
           if (!next) setStopTask(null);
         }}
       >
-        <Modal.Content>
+        <Modal.Content contentContainerStyle={modalContentStyle}>
           <View style={{ gap: 12 }}>
             <Text style={ui.s.body}>
               {t("IssueDetail.122")} {stopTask ? (agents.find((agent) => agent.id === stopTask.agent_id)?.name ?? t("AgentDetail.23")) : ""} {t("IssueDetail.124")}
@@ -1265,6 +1285,7 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
 
 function PanelSection({ ui, title, children, defaultOpen = true }: { ui: Ui; title: string; children: React.ReactNode; defaultOpen?: boolean }) {
   const [open, setOpen] = useState(defaultOpen);
+  const dk = ui.density === "dense" ? 2 : ui.density === "compact" ? 1 : 0;
   return (
     <View style={{ gap: 2 }}>
       <Pressable
@@ -1274,11 +1295,16 @@ function PanelSection({ ui, title, children, defaultOpen = true }: { ui: Ui; tit
         onPress={() => setOpen((value) => !value)}
         style={({ pressed }) => [
           ui.s.row,
-          { gap: 4, height: 28, paddingHorizontal: 7, borderRadius: 6 },
+          {
+            gap: dk ? 3 : 4,
+            height: dk === 2 ? 22 : dk === 1 ? 25 : 28,
+            paddingHorizontal: dk ? 5 : 7,
+            borderRadius: 6,
+          },
           pressed && ui.s.pressed,
         ]}
       >
-        <Icon name={open ? "ChevronDown" : "ChevronRight"} size={13} color={ui.c.muted} />
+        <Icon name={open ? "ChevronDown" : "ChevronRight"} size={dk ? 12 : 13} color={ui.c.muted} />
         <Text style={ui.s.sectionHead}>{title}</Text>
       </Pressable>
       {open ? <View style={{ gap: 2 }}>{children}</View> : null}
@@ -1297,6 +1323,7 @@ function PropRow({
   children: React.ReactNode;
   onPress?: () => void;
 }) {
+  const dk = ui.density === "dense" ? 2 : ui.density === "compact" ? 1 : 0;
   return (
     <Pressable
       accessibilityRole="button"
@@ -1305,21 +1332,27 @@ function PropRow({
       onPress={onPress}
       style={({ pressed }) => [
         ui.s.row,
-        { gap: 8, minHeight: 32, paddingHorizontal: 7, borderRadius: 6 },
+        {
+          gap: dk ? 6 : 8,
+          minHeight: dk === 2 ? 26 : dk === 1 ? 28 : 32,
+          paddingHorizontal: dk ? 5 : 7,
+          borderRadius: 6,
+        },
         pressed && ui.s.pressed,
       ]}
     >
-      <Text style={{ width: 48, fontSize: 13, color: ui.c.muted }}>{label}</Text>
-      <View style={[ui.s.row, { flex: 1, gap: 6, minWidth: 0 }]}>{children}</View>
+      <Text style={{ width: dk ? 42 : 48, fontSize: dk ? 12 : 13, color: ui.c.muted }}>{label}</Text>
+      <View style={[ui.s.row, { flex: 1, gap: dk ? 4 : 6, minWidth: 0 }]}>{children}</View>
     </Pressable>
   );
 }
 
 function DetailLine({ ui, label, value }: { ui: Ui; label: string; value: string }) {
+  const dk = ui.density === "dense" ? 2 : ui.density === "compact" ? 1 : 0;
   return (
-    <View style={[ui.s.row, { gap: 8 }]}>
-      <Text style={{ width: 48, fontSize: 12, color: ui.c.muted }}>{label}</Text>
-      <Text numberOfLines={1} style={{ flex: 1, fontSize: 12, color: ui.c.fg }}>
+    <View style={[ui.s.row, { gap: dk ? 6 : 8 }]}>
+      <Text style={{ width: dk ? 42 : 48, fontSize: dk ? 11 : 12, color: ui.c.muted }}>{label}</Text>
+      <Text numberOfLines={1} style={{ flex: 1, fontSize: dk ? 11 : 12, color: ui.c.fg }}>
         {value}
       </Text>
     </View>
@@ -1461,17 +1494,17 @@ function ReplyBand({
           placeholder={t("IssueDetail.134")}
           placeholderTextColor={ui.c.faint}
           multiline
-          numberOfLines={1}
           {...enterToSend(onSend)}
           style={{
             flex: 1,
             minHeight: dk === 2 ? 17 : dk === 1 ? 19 : 21,
+            ...(value ? {} : { height: dk === 2 ? 17 : dk === 1 ? 19 : 21 }),
             maxHeight: 120,
             color: ui.c.fg,
             fontSize: dk ? 12.5 : 13,
             lineHeight: dk ? 17 : 19,
             paddingVertical: dk ? 0 : 1,
-            textAlignVertical: "center",
+            textAlignVertical: value ? "top" : "center",
           }}
         />
         {allowMentions ? (
@@ -1549,17 +1582,17 @@ function CommentComposer({
         placeholder={placeholder}
         placeholderTextColor={ui.c.faint}
         multiline
-        numberOfLines={1}
         {...enterToSend(onSend)}
         style={{
           minHeight: dk === 2 ? 18 : dk === 1 ? 20 : 23,
+          ...(value ? {} : { height: dk === 2 ? 18 : dk === 1 ? 20 : 23 }),
           maxHeight: 140,
           color: ui.c.fg,
           fontSize: dk ? 13 : 14,
           lineHeight: dk ? 18 : 20,
           paddingHorizontal: dk ? 2 : 4,
           paddingVertical: dk ? 1 : 2,
-          textAlignVertical: "center",
+          textAlignVertical: value ? "top" : "center",
         }}
       />
       <View style={[ui.s.row, { gap: 2 }]}>
@@ -1612,6 +1645,7 @@ function CommentCard({
 }) {
   const { mcpAuthorAsAgent, hideMcpAvatar, density } = useWorkbench();
   const dk = density === "dense" ? 2 : density === "compact" ? 1 : 0;
+  const indent = dk === 2 ? 24 : dk === 1 ? 26 : 32;
   const author = commentAuthor(item, agents, members);
   const isMcp = item.actor_source === "mcp";
   const showAvatar = !(isMcp && hideMcpAvatar);
@@ -1662,11 +1696,11 @@ function CommentCard({
         />
       </View>
       {item.content ? (
-        <View style={{ paddingLeft: 32 }}>
+        <View style={{ paddingLeft: indent }}>
           <MarkdownWithHtml ui={ui}>{item.content}</MarkdownWithHtml>
         </View>
       ) : liveTask ? null : (
-        <Text style={[ui.s.tiny, { paddingLeft: 32, fontStyle: "italic" }]}>{t("IssueDetail.145")}</Text>
+        <Text style={[ui.s.tiny, { paddingLeft: indent, fontStyle: "italic" }]}>{t("IssueDetail.145")}</Text>
       )}
       {liveTask ? (
         <RunningResponseRow
@@ -1684,7 +1718,7 @@ function CommentCard({
           onPress={() => onOpenRun(sourceTask.id)}
           style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
             ui.s.row,
-            { gap: 6, paddingLeft: 32, paddingVertical: 3, borderRadius: 6, alignSelf: "flex-start" },
+            { gap: 6, paddingLeft: indent, paddingVertical: 3, borderRadius: 6, alignSelf: "flex-start" },
             hovered && { backgroundColor: ui.c.fillHover },
             pressed && ui.s.pressed,
           ]}
@@ -1695,7 +1729,7 @@ function CommentCard({
         </Pressable>
       ) : null}
       {item.resolved_at ? (
-        <Text style={[ui.s.tiny, { paddingLeft: 32 }]}>{t("IssueDetail.148")} {fmtDateTime(item.resolved_at)}</Text>
+        <Text style={[ui.s.tiny, { paddingLeft: indent }]}>{t("IssueDetail.148")} {fmtDateTime(item.resolved_at)}</Text>
       ) : null}
     </View>
   );

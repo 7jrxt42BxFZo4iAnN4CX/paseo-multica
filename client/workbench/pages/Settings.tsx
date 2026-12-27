@@ -26,9 +26,10 @@ import { openExternalUrl } from "@getpaseo/plugin/client";
 
 export function SettingsPage({ initialTab }: { initialTab?: "connection" | "workspace" | "account" | "api" }) {
   const ctx = useWorkbench();
-  const { theme, compact, connections, server, servers, user, workspaces, workspaceId, toast, locale } = ctx;
+  const { theme, compact, connections, server, servers, user, workspaces, workspaceId, toast, locale, density } = ctx;
   const override = useLocaleOverride();
   const ui = useUi(theme, compact);
+  const dk = density === "dense" ? 2 : density === "compact" ? 1 : 0;
   const rootRef = useRef<ComponentRef<typeof View>>(null);
   const keyboardInset = useKeyboardInset(rootRef);
   const saveRpc = useRpc(connectionsSaveRpc);
@@ -237,7 +238,13 @@ export function SettingsPage({ initialTab }: { initialTab?: "connection" | "work
       ref={rootRef}
       style={[{ flex: 1 }, keyboardInset > 0 ? { marginBottom: keyboardInset } : null]}
     >
-      <View style={{ paddingHorizontal: compact ? 12 : 20, paddingTop: compact ? 12 : 20, gap: 14 }}>
+      <View
+        style={{
+          paddingHorizontal: compact ? (dk === 2 ? 8 : 10) : dk === 2 ? 10 : dk === 1 ? 14 : 20,
+          paddingTop: compact ? (dk === 2 ? 8 : 10) : dk === 2 ? 10 : dk === 1 ? 14 : 20,
+          gap: dk === 2 ? 8 : dk === 1 ? 10 : 14,
+        }}
+      >
         <View>
           <Text style={ui.s.title}>{t("Nav.15")}</Text>
           <Text style={ui.s.muted}>{t("Settings.6")}{PLUGIN_VERSION} · {locale}</Text>
@@ -437,7 +444,7 @@ export function SettingsPage({ initialTab }: { initialTab?: "connection" | "work
           accessibilityLabel={t("PaseoPanel.21")}
           onPress={() => void toggleHideUnassigned()}
           disabled={hideUnassignedBusy}
-          style={({ pressed }) => [ui.s.row, { gap: 10, paddingVertical: 4 }, pressed && ui.s.pressed]}
+          style={({ pressed }) => [ui.s.row, { gap: dk ? 7 : 10, paddingVertical: dk === 2 ? 2 : dk === 1 ? 3 : 4 }, pressed && ui.s.pressed]}
         >
           <Icon name="UserMinus" size={17} color={connections?.hideUnassigned ? ui.c.accent : ui.c.muted} />
           <View style={{ flex: 1, gap: 2 }}>
@@ -463,7 +470,7 @@ export function SettingsPage({ initialTab }: { initialTab?: "connection" | "work
           accessibilityLabel={t("PaseoPanel.25")}
           onPress={() => void toggleHideCardProject()}
           disabled={hideCardProjectBusy}
-          style={({ pressed }) => [ui.s.row, { gap: 10, paddingVertical: 4 }, pressed && ui.s.pressed]}
+          style={({ pressed }) => [ui.s.row, { gap: dk ? 7 : 10, paddingVertical: dk === 2 ? 2 : dk === 1 ? 3 : 4 }, pressed && ui.s.pressed]}
         >
           <Icon name="FolderKanban" size={17} color={connections?.hideCardProject ? ui.c.accent : ui.c.muted} />
           <View style={{ flex: 1, gap: 2 }}>
@@ -489,7 +496,7 @@ export function SettingsPage({ initialTab }: { initialTab?: "connection" | "work
           accessibilityLabel={t("PaseoPanel.29")}
           onPress={() => void toggleHideNewButton()}
           disabled={hideNewButtonBusy}
-          style={({ pressed }) => [ui.s.row, { gap: 10, paddingVertical: 4 }, pressed && ui.s.pressed]}
+          style={({ pressed }) => [ui.s.row, { gap: dk ? 7 : 10, paddingVertical: dk === 2 ? 2 : dk === 1 ? 3 : 4 }, pressed && ui.s.pressed]}
         >
           <Icon name="PlusSquare" size={17} color={connections?.hideNewButton ? ui.c.accent : ui.c.muted} />
           <View style={{ flex: 1, gap: 2 }}>
@@ -515,7 +522,7 @@ export function SettingsPage({ initialTab }: { initialTab?: "connection" | "work
           accessibilityLabel={t("PaseoPanel.70")}
           onPress={() => void toggleIssuePopup()}
           disabled={issuePopupBusy}
-          style={({ pressed }) => [ui.s.row, { gap: 10, paddingVertical: 4 }, pressed && ui.s.pressed]}
+          style={({ pressed }) => [ui.s.row, { gap: dk ? 7 : 10, paddingVertical: dk === 2 ? 2 : dk === 1 ? 3 : 4 }, pressed && ui.s.pressed]}
         >
           <Icon name="SquarePen" size={17} color={connections?.issuePopup ? ui.c.accent : ui.c.muted} />
           <View style={{ flex: 1, gap: 2 }}>
@@ -541,7 +548,7 @@ export function SettingsPage({ initialTab }: { initialTab?: "connection" | "work
           accessibilityLabel={t("PaseoPanel.74")}
           onPress={() => void togglePriorityDots()}
           disabled={priorityDotsBusy}
-          style={({ pressed }) => [ui.s.row, { gap: 10, paddingVertical: 4 }, pressed && ui.s.pressed]}
+          style={({ pressed }) => [ui.s.row, { gap: dk ? 7 : 10, paddingVertical: dk === 2 ? 2 : dk === 1 ? 3 : 4 }, pressed && ui.s.pressed]}
         >
           <Icon name="CircleDot" size={17} color={connections?.priorityDots ? ui.c.accent : ui.c.muted} />
           <View style={{ flex: 1, gap: 2 }}>
@@ -567,7 +574,7 @@ export function SettingsPage({ initialTab }: { initialTab?: "connection" | "work
           accessibilityLabel={t("PaseoPanel.87")}
           onPress={() => void toggleMcpAuthor()}
           disabled={mcpAuthorBusy}
-          style={({ pressed }) => [ui.s.row, { gap: 10, paddingVertical: 4 }, pressed && ui.s.pressed]}
+          style={({ pressed }) => [ui.s.row, { gap: dk ? 7 : 10, paddingVertical: dk === 2 ? 2 : dk === 1 ? 3 : 4 }, pressed && ui.s.pressed]}
         >
           <Icon name="Bot" size={17} color={connections?.mcpAuthorAsAgent ? ui.c.accent : ui.c.muted} />
           <View style={{ flex: 1, gap: 2 }}>
@@ -593,7 +600,7 @@ export function SettingsPage({ initialTab }: { initialTab?: "connection" | "work
           accessibilityLabel={t("PaseoPanel.91")}
           onPress={() => void toggleMcpAvatar()}
           disabled={mcpAvatarBusy}
-          style={({ pressed }) => [ui.s.row, { gap: 10, paddingVertical: 4 }, pressed && ui.s.pressed]}
+          style={({ pressed }) => [ui.s.row, { gap: dk ? 7 : 10, paddingVertical: dk === 2 ? 2 : dk === 1 ? 3 : 4 }, pressed && ui.s.pressed]}
         >
           <Icon name="UserMinus" size={17} color={connections?.hideMcpAvatar ? ui.c.accent : ui.c.muted} />
           <View style={{ flex: 1, gap: 2 }}>
@@ -619,7 +626,7 @@ export function SettingsPage({ initialTab }: { initialTab?: "connection" | "work
           accessibilityLabel={t("PaseoPanel.33")}
           onPress={() => void togglePaseoMode()}
           disabled={paseoModeBusy}
-          style={({ pressed }) => [ui.s.row, { gap: 10, paddingVertical: 4 }, pressed && ui.s.pressed]}
+          style={({ pressed }) => [ui.s.row, { gap: dk ? 7 : 10, paddingVertical: dk === 2 ? 2 : dk === 1 ? 3 : 4 }, pressed && ui.s.pressed]}
         >
           <Icon name="Bot" size={17} color={connections?.paseoMode ? ui.c.accent : ui.c.muted} />
           <View style={{ flex: 1, gap: 2 }}>
@@ -647,7 +654,7 @@ export function SettingsPage({ initialTab }: { initialTab?: "connection" | "work
           accessibilityRole="button"
           onPress={() => void toggleInternal()}
           disabled={allowInternalBusy}
-          style={({ pressed }) => [ui.s.row, { gap: 10, paddingVertical: 4 }, pressed && ui.s.pressed]}
+          style={({ pressed }) => [ui.s.row, { gap: dk ? 7 : 10, paddingVertical: dk === 2 ? 2 : dk === 1 ? 3 : 4 }, pressed && ui.s.pressed]}
         >
           <Icon name="ShieldAlert" size={17} color={connections?.allowInternal ? ui.c.warning : ui.c.muted} />
           <View style={{ flex: 1, gap: 2 }}>

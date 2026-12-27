@@ -301,6 +301,11 @@ function PanelScaffold({
 }) {
   const ctx = useWorkbench();
   const ui = useUi(theme, compact);
+  const dk = ctx.density === "dense" ? 2 : ctx.density === "compact" ? 1 : 0;
+  const modalContentStyle = {
+    padding: dk === 2 ? 12 : dk === 1 ? 16 : 24,
+    gap: dk === 2 ? 8 : dk === 1 ? 10 : 16,
+  };
 
   useEffect(() => {
     injectChrome(ui.c.dark, ui.c.scrollThumb, ui.c.scrollThumbHover);
@@ -478,7 +483,7 @@ function PanelScaffold({
         open={pickerOpen}
         onOpenChange={onPickerOpenChange}
       >
-        <Modal.Content>
+        <Modal.Content contentContainerStyle={modalContentStyle}>
           <ScrollView style={{ maxHeight: 420 }} contentContainerStyle={{ gap: 2 }}>
             <PickerRow
               ui={ui}

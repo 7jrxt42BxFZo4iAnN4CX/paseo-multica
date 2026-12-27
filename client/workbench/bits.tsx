@@ -262,7 +262,7 @@ export function useUi(theme: PluginTheme, compact: boolean) {
         borderRadius: 12,
         boxShadow: t.shadow,
       },
-      cardPad: { padding: compact ? 12 : d === 2 ? 8 : d === 1 ? 11 : 16 },
+      cardPad: { padding: d === 2 ? 8 : d === 1 ? 11 : compact ? 12 : 16 },
       panel: {
         backgroundColor: t.card,
         borderColor: t.border,
@@ -678,6 +678,7 @@ export function Select<T extends string>({
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const boxRef = useRef<View | null>(null);
+  const dk = ui.density === "dense" ? 2 : ui.density === "compact" ? 1 : 0;
   const current = options.find((option) => option.value === value);
   const needle = q.trim().toLowerCase();
   const list = needle ? options.filter((option) => option.label.toLowerCase().includes(needle)) : options;
@@ -717,9 +718,9 @@ export function Select<T extends string>({
         style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
           ui.s.row,
           {
-            gap: 6,
-            minHeight: 32,
-            paddingHorizontal: 10,
+            gap: dk ? 4 : 6,
+            minHeight: dk === 2 ? 26 : dk === 1 ? 28 : 32,
+            paddingHorizontal: dk ? 7 : 10,
             borderRadius: 8,
             borderWidth: 1,
             borderColor: open ? ui.c.accent : ui.c.border,
@@ -730,11 +731,11 @@ export function Select<T extends string>({
           disabled && { opacity: 0.5 },
         ]}
       >
-        {current?.color ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: current.color }} /> : current?.icon ? <Icon name={current.icon} size={13} color={ui.c.muted} /> : null}
-        <Text numberOfLines={1} style={{ flex: 1, fontSize: 13, color: current ? ui.c.fg : ui.c.faint }}>
+        {current?.color ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: current.color }} /> : current?.icon ? <Icon name={current.icon} size={dk ? 12 : 13} color={ui.c.muted} /> : null}
+        <Text numberOfLines={1} style={{ flex: 1, fontSize: dk ? 12 : 13, color: current ? ui.c.fg : ui.c.faint }}>
           {current?.label ?? placeholder ?? ""}
         </Text>
-        <Icon name="ChevronDown" size={13} color={ui.c.muted} />
+        <Icon name="ChevronDown" size={dk ? 12 : 13} color={ui.c.muted} />
       </Pressable>
       {open ? (
         // 宿主 RN-web 在可滚动 Modal 内绝对定位浮层的堆叠不可靠（选项被表单字段压住/穿透），
@@ -751,7 +752,7 @@ export function Select<T extends string>({
           }}
         >
             {searchable && options.length > 8 ? (
-              <View style={[ui.s.row, { gap: 6, paddingHorizontal: 8, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: ui.c.line }]}>
+              <View style={[ui.s.row, { gap: 6, paddingHorizontal: dk ? 6 : 8, paddingVertical: dk ? 3 : 6, borderBottomWidth: 1, borderBottomColor: ui.c.line }]}>
                 <Icon name="Search" size={12} color={ui.c.faint} />
                 <TextInput
                   value={q}
@@ -759,11 +760,11 @@ export function Select<T extends string>({
                   autoFocus
                   placeholder={t("ApiExplorer.2")}
                   placeholderTextColor={ui.c.faint}
-                  style={{ flex: 1, fontSize: 12, color: ui.c.fg, paddingVertical: 2 }}
+                  style={{ flex: 1, fontSize: 12, color: ui.c.fg, paddingVertical: dk ? 1 : 2 }}
                 />
               </View>
             ) : null}
-            <ScrollView style={{ maxHeight: 224 }}>
+            <ScrollView style={{ maxHeight: dk ? 180 : 224 }}>
               {list.length === 0 ? <Text style={[ui.s.tiny, { padding: 10 }]}>{t("ApiExplorer.6")}</Text> : null}
               {list.map((option) => (
                 <Pressable
@@ -777,17 +778,17 @@ export function Select<T extends string>({
                   }}
                   style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
                     ui.s.row,
-                    { gap: 6, paddingHorizontal: 10, paddingVertical: 7 },
+                    { gap: dk ? 4 : 6, paddingHorizontal: dk ? 7 : 10, paddingVertical: dk === 2 ? 3 : dk === 1 ? 5 : 7 },
                     hovered && { backgroundColor: ui.c.fillHover },
                     pressed && ui.s.pressed,
                     option.value === value && { backgroundColor: ui.c.fillStrong },
                   ]}
                 >
-                  {option.color ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: option.color }} /> : option.icon ? <Icon name={option.icon} size={13} color={ui.c.muted} /> : null}
-                  <Text numberOfLines={1} style={{ flex: 1, fontSize: 12.5, color: ui.c.fg }}>
+                  {option.color ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: option.color }} /> : option.icon ? <Icon name={option.icon} size={dk ? 12 : 13} color={ui.c.muted} /> : null}
+                  <Text numberOfLines={1} style={{ flex: 1, fontSize: dk ? 12 : 12.5, color: ui.c.fg }}>
                     {option.label}
                   </Text>
-                  {option.value === value ? <Icon name="Check" size={13} color={ui.c.accent} /> : null}
+                  {option.value === value ? <Icon name="Check" size={dk ? 12 : 13} color={ui.c.accent} /> : null}
                 </Pressable>
               ))}
             </ScrollView>
