@@ -99,7 +99,7 @@ export function IssuesPage({
   projectOverride?: string | null;
 } = {}) {
   const ctx = useWorkbench();
-  const { theme, compact, narrow, stacked, navCollapsed, api, statuses, bump, workspaceId, navigate, params, toast, invalidate, user, hideNewButton, paseoMode, density, locale } = ctx;
+  const { theme, compact, narrow, stacked, navCollapsed, api, statuses, bump, workspaceId, navigate, params, toast, invalidate, user, hideNewButton, paseoMode, density, locale, titleLines } = ctx;
   const ui = useUi(theme, compact);
   const dense = density === "dense" ? 2 : density === "compact" ? 1 : 0;
   const sidebarHidden = embedded || compact || stacked || navCollapsed;
@@ -595,7 +595,7 @@ export function IssuesPage({
           }}
         >
           <Text style={ui.s.idText}>{drag.issue.identifier}</Text>
-          <Text numberOfLines={2} style={{ fontSize: 13, lineHeight: 18, fontWeight: "500", color: ui.c.fg, marginTop: 2 }}>
+          <Text numberOfLines={titleLines > 0 ? titleLines : undefined} style={{ fontSize: 13, lineHeight: 18, fontWeight: "500", color: ui.c.fg, marginTop: 2 }}>
             {drag.issue.title}
           </Text>
         </View>
@@ -719,7 +719,7 @@ function IssueCard({
   dragging?: boolean;
   commentCount?: number;
 }) {
-  const { hideUnassigned, hideCardProject, priorityDots, density, server, workspaceId, paseoMode } = useWorkbench();
+  const { hideUnassigned, hideCardProject, priorityDots, density, server, workspaceId, paseoMode, titleLines } = useWorkbench();
   const dk = density === "dense" ? 2 : density === "compact" ? 1 : 0;
   const dragRef = useRef(drag);
   dragRef.current = drag;
@@ -817,7 +817,7 @@ function IssueCard({
         ) : null}
       </View>
       <Text
-        numberOfLines={2}
+        numberOfLines={titleLines > 0 ? titleLines : undefined}
         style={{
           fontSize: dk === 2 ? 13 : dk === 1 ? 13.5 : 14,
           lineHeight: dk === 2 ? 17 : dk === 1 ? 19 : 21,

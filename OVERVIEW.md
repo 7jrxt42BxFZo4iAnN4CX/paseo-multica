@@ -137,8 +137,9 @@ its own key, workspace and internal-route preference.
   (an assigned issue can still be unassigned from the detail selector), hide project names
   on cards, hide the toolbar **New** button, open issue detail in a popup, show priority as
   colored dots, render MCP-authored comments (`actor_source: "mcp"`) with the author name
-  replaced by a red **Agent** label, hide the avatar on MCP comments, and UI density
-  (`default`, `compact`, `dense`). All toggles default to off and density to `default`, so
+  replaced by a red **Agent** label, hide the avatar on MCP comments, UI density
+  (`default`, `compact`, `dense`), and the issue card title line limit (`titleLines`,
+  default `2`; `0` = unlimited, up to 20). All toggles default to off and density to `default`, so
   the out-of-the-box behavior matches the base plugin. Colors follow the host Paseo theme.
 - **Co-creation banner** — the overview page shows a one-line banner inviting GitHub
   issues and pull requests. The links open github.com in the system browser only when

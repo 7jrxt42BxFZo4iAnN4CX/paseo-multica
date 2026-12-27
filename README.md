@@ -79,7 +79,8 @@ cloud (`https://api.multica.ai`) and any self-hosted Multica server.
   preferences every 3 s; cards show comment counts with new-comment deltas (shown next to
   the full server count, so opening a long thread clears the delta) and optional priority
   dots, MCP-authored comments can be signed as **Agent** with optional avatar hiding, and
-  UI density can be set to default / compact / dense. Every new display/routing option
+  UI density can be set to default / compact / dense and the issue card title line limit
+  is configurable (2 / 3 / 4 / 6 / 10 lines or unlimited; default 2). Every new display/routing option
   defaults to off / default density (existing `connections.json` files get those
   defaults). Intentional behavior changes without a switch: workflow-driven columns,
   Paseo theme colors, live polling, drag-and-drop, comment counters, MCP badge and the

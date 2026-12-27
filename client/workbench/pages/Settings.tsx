@@ -52,6 +52,7 @@ export function SettingsPage({ initialTab }: { initialTab?: SettingsTab }) {
   const [issuePopupBusy, setIssuePopupBusy] = useState(false);
   const [priorityDotsBusy, setPriorityDotsBusy] = useState(false);
   const [changeDensityBusy, setChangeDensityBusy] = useState(false);
+  const [changeTitleLinesBusy, setChangeTitleLinesBusy] = useState(false);
   const [mcpAuthorBusy, setMcpAuthorBusy] = useState(false);
   const [mcpAvatarBusy, setMcpAvatarBusy] = useState(false);
 
@@ -172,6 +173,21 @@ export function SettingsPage({ initialTab }: { initialTab?: SettingsTab }) {
       toast.error(errorMessage(cause));
     } finally {
       setChangeDensityBusy(false);
+    }
+  };
+
+  const changeTitleLines = async (next: string) => {
+    if (!connections || changeTitleLinesBusy) return;
+    const value = Number(next);
+    if (!Number.isInteger(value) || value < 0 || value > 20) return;
+    setChangeTitleLinesBusy(true);
+    try {
+      await prefRpc({ titleLines: value });
+      await ctx.reloadConnections();
+    } catch (cause) {
+      toast.error(errorMessage(cause));
+    } finally {
+      setChangeTitleLinesBusy(false);
     }
   };
 
@@ -438,6 +454,24 @@ export function SettingsPage({ initialTab }: { initialTab?: SettingsTab }) {
               { value: "default", label: t("PaseoPanel.81") },
               { value: "compact", label: t("PaseoPanel.82") },
               { value: "dense", label: t("PaseoPanel.83") },
+            ]}
+          />
+        </View>
+        <View style={{ gap: 6 }}>
+          <Text style={ui.s.label}>{t("PaseoPanel.122")}</Text>
+          <Select
+            ui={ui}
+            value={String(connections?.titleLines ?? 2)}
+            disabled={changeTitleLinesBusy}
+            searchable={false}
+            onChange={(next) => void changeTitleLines(next)}
+            options={[
+              { value: "2", label: "2" },
+              { value: "3", label: "3" },
+              { value: "4", label: "4" },
+              { value: "6", label: "6" },
+              { value: "10", label: "10" },
+              { value: "0", label: t("PaseoPanel.123") },
             ]}
           />
         </View>

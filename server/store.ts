@@ -31,6 +31,7 @@ interface StoredState {
   mcpAuthorAsAgent: boolean;
   hideMcpAvatar: boolean;
   uiDensity: UiDensity;
+  titleLines: number;
   servers: StoredServer[];
 }
 
@@ -70,7 +71,7 @@ function seedState(): StoredState {
     createdAt: now,
     updatedAt: now,
   };
-  return { version: 1, activeServerId: server.id, allowInternal: false, coCreateDismissed: false, hideUnassigned: false, hideCardProject: false, hideNewButton: false, paseoMode: false, issuePopup: false, priorityDots: false, mcpAuthorAsAgent: false, hideMcpAvatar: false, uiDensity: "default", servers: [server] };
+  return { version: 1, activeServerId: server.id, allowInternal: false, coCreateDismissed: false, hideUnassigned: false, hideCardProject: false, hideNewButton: false, paseoMode: false, issuePopup: false, priorityDots: false, mcpAuthorAsAgent: false, hideMcpAvatar: false, uiDensity: "default", titleLines: 2, servers: [server] };
 }
 
 function coerceState(raw: unknown): StoredState {
@@ -111,6 +112,10 @@ function coerceState(raw: unknown): StoredState {
     hideMcpAvatar: input.hideMcpAvatar === true,
     uiDensity:
       input.uiDensity === "compact" || input.uiDensity === "dense" ? input.uiDensity : "default",
+    titleLines:
+      typeof input.titleLines === "number" && Number.isInteger(input.titleLines) && input.titleLines >= 0 && input.titleLines <= 20
+        ? input.titleLines
+        : 2,
     servers,
   };
 }
@@ -181,6 +186,7 @@ function view(state: StoredState): ConnectionsView {
     mcpAuthorAsAgent: state.mcpAuthorAsAgent,
     hideMcpAvatar: state.hideMcpAvatar,
     uiDensity: state.uiDensity,
+    titleLines: state.titleLines ?? 2,
     storePath: storeFile,
   };
 }
@@ -307,6 +313,7 @@ export async function savePreferences(input: {
   mcpAuthorAsAgent?: boolean;
   hideMcpAvatar?: boolean;
   uiDensity?: UiDensity;
+  titleLines?: number;
 }): Promise<ConnectionsView> {
   return mutate((state) => {
     if (typeof input.allowInternal === "boolean") state.allowInternal = input.allowInternal;
@@ -321,6 +328,9 @@ export async function savePreferences(input: {
     if (typeof input.hideMcpAvatar === "boolean") state.hideMcpAvatar = input.hideMcpAvatar;
     if (input.uiDensity === "default" || input.uiDensity === "compact" || input.uiDensity === "dense") {
       state.uiDensity = input.uiDensity;
+    }
+    if (typeof input.titleLines === "number" && Number.isInteger(input.titleLines) && input.titleLines >= 0 && input.titleLines <= 20) {
+      state.titleLines = input.titleLines;
     }
     return view(state);
   });

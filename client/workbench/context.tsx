@@ -85,6 +85,8 @@ export interface WorkbenchValue {
   mcpAuthorAsAgent: boolean;
   /** Hide the avatar next to MCP-authored comments. */
   hideMcpAvatar: boolean;
+  /** Maximum text lines for issue titles on cards (0 = unlimited). */
+  titleLines: number;
 }
 
 const WorkbenchContext = createContext<WorkbenchValue | null>(null);
@@ -356,6 +358,7 @@ export function WorkbenchProvider({
     density: connections?.uiDensity ?? "default",
     mcpAuthorAsAgent: connections?.mcpAuthorAsAgent === true,
     hideMcpAvatar: connections?.hideMcpAvatar === true,
+    titleLines: connections?.titleLines ?? 2,
   };
 
   return (
