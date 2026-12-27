@@ -42,10 +42,19 @@ assert.deepEqual(
 assert.equal(agentBelongsToWorkspace("ws-1", "ws-1"), true);
 assert.equal(agentBelongsToWorkspace("ws-1", undefined), false);
 assert.equal(agentBelongsToWorkspace("ws-1", "ws-2"), false);
-const agents = [{ id: "a1" }, { id: "a2" }];
-assert.equal(selectMainAgent(agents, "a2")?.id, "a2");
-assert.equal(selectMainAgent(agents, null), null);
-assert.equal(selectMainAgent(agents, "missing"), null);
+const agents = [
+  { id: "main", parentAgentId: null },
+  { id: "worker", parentAgentId: "main" },
+];
+assert.equal(selectMainAgent(agents, "worker")?.id, "worker");
+assert.equal(selectMainAgent(agents, null)?.id, "main");
+assert.equal(selectMainAgent(agents, "missing")?.id, "main");
+const twoRoots = [
+  { id: "main1", parentAgentId: null },
+  { id: "main2", parentAgentId: null },
+];
+assert.equal(selectMainAgent(twoRoots, null), null);
+assert.equal(selectMainAgent([{ id: "worker", parentAgentId: "gone" }], null), null);
 
 // Comment counts accept only non-negative integers from a known shape.
 assert.equal(parseCommentCount([1, 2, 3]), 3);

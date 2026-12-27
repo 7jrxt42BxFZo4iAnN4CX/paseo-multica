@@ -28,6 +28,7 @@ export type WorkspaceAgent = {
   providerUnavailable: boolean;
   title: string | null;
   createdAt: string;
+  parentAgentId?: string | null;
 };
 
 export type PaseoClient = ReturnType<typeof usePaseo>;
@@ -58,6 +59,10 @@ export async function loadWorkspaceAgents(paseo: PaseoClient, workspaceId: strin
           (agent as unknown as { providerUnavailable?: boolean }).providerUnavailable === true,
         title: agent.title ?? null,
         createdAt: agent.createdAt,
+        parentAgentId:
+          typeof (agent as { labels?: Record<string, string> }).labels?.["paseo.parent-agent-id"] === "string"
+            ? (agent as { labels?: Record<string, string> }).labels!["paseo.parent-agent-id"]
+            : null,
       });
     }
     const pageInfo = result.pageInfo as { hasMore?: boolean; nextCursor?: string | null } | undefined;
