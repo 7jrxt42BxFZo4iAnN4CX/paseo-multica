@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { Icon, Modal } from "@getpaseo/plugin/client/ui";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ActivityIndicator, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Avatar, Btn, Empty, ErrorNote, LoadingRow, LoadMore, nearBottom, useUi, type Ui } from "../bits";
 import { asList, asRecord, num, str, usePagedQuery, useQuery } from "../api";
 import { useWorkbench } from "../context";
@@ -58,6 +58,27 @@ const BOARD: { key: string; label: string; icon: string; categories: string[]; s
   },
 ];
 
+type DropRect = { key: string; x: number; y: number; width: number; height: number };
+type DragState = { issue: Issue; fromColumn: string; x: number; y: number; over: string | null };
+interface DragController {
+  start(issue: Issue, fromColumn: string, x0: number, y0: number): void;
+  move(x: number, y: number): void;
+  drop(x: number, y: number): void;
+  cancel(): void;
+}
+
+function measureNode(node: View): Promise<{ x: number; y: number; width: number; height: number } | null> {
+  return new Promise((resolve) => {
+    try {
+      node.measureInWindow((x, y, width, height) => {
+        resolve(Number.isFinite(x) && Number.isFinite(y) && width > 0 && height > 0 ? { x, y, width, height } : null);
+      });
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
 export function IssuesPage({
   hideProjectChip = false,
   projectControl,
@@ -69,6 +90,81 @@ export function IssuesPage({
   const { theme, compact, narrow, stacked, navCollapsed, api, statuses, bump, workspaceId, navigate, params, toast, invalidate, user } = ctx;
   const ui = useUi(theme, compact);
   const sidebarHidden = compact || stacked || navCollapsed;
+
+  // Drag-and-drop across board columns (web/desktop; mobile keeps status buttons in detail).
+  const [drag, setDrag] = useState<DragState | null>(null);
+  const dragRef = useRef<DragState | null>(null);
+  const rootRef = useRef<View>(null);
+  const rootOrigin = useRef({ x: 0, y: 0 });
+  const columnNodes = useRef(new Map<string, View>());
+  const columnRects = useRef<DropRect[]>([]);
+
+  const registerColumn = useCallback((key: string, node: View | null) => {
+    if (node) columnNodes.current.set(key, node);
+    else columnNodes.current.delete(key);
+  }, []);
+
+  const hitColumn = useCallback((x: number, y: number): string | null => {
+    for (const rect of columnRects.current) {
+      if (x >= rect.x && x <= rect.x + rect.width && y >= rect.y && y <= rect.y + rect.height) return rect.key;
+    }
+    return null;
+  }, []);
+
+  const dragController = useMemo<DragController>(
+    () => ({
+      start(issue, fromColumn, x0, y0) {
+        const next: DragState = { issue, fromColumn, x: x0, y: y0, over: null };
+        dragRef.current = next;
+        setDrag(next);
+        const entries = Array.from(columnNodes.current.entries());
+        void Promise.all([
+          rootRef.current ? measureNode(rootRef.current) : Promise.resolve(null),
+          Promise.all(entries.map(async ([key, node]) => ({ key, rect: await measureNode(node) }))),
+        ]).then(([rootRect, measured]) => {
+          if (rootRect) rootOrigin.current = { x: rootRect.x, y: rootRect.y };
+          columnRects.current = measured
+            .filter((entry): entry is { key: string; rect: { x: number; y: number; width: number; height: number } } => Boolean(entry.rect))
+            .map((entry) => ({ key: entry.key, ...entry.rect }));
+        });
+      },
+      move(x, y) {
+        const prev = dragRef.current;
+        if (!prev) return;
+        const next: DragState = { ...prev, x, y, over: hitColumn(x, y) };
+        dragRef.current = next;
+        setDrag(next);
+      },
+      drop(x, y) {
+        const prev = dragRef.current;
+        dragRef.current = null;
+        setDrag(null);
+        if (!prev) return;
+        const targetKey = hitColumn(x, y);
+        if (!targetKey || targetKey === prev.fromColumn) return;
+        const target = BOARD.find((column) => column.key === targetKey);
+        if (!target) return;
+        void (async () => {
+          const result = await api({
+            method: "PUT",
+            path: `/api/issues/${prev.issue.id}`,
+            body: { status: target.status },
+          });
+          if (result.ok) {
+            toast.show(`${prev.issue.identifier} → ${t(target.label)}`, { variant: "success" });
+            invalidate();
+          } else {
+            toast.error(result.error ?? t("AgentDetail.42"));
+          }
+        })();
+      },
+      cancel() {
+        dragRef.current = null;
+        setDrag(null);
+      },
+    }),
+    [api, hitColumn, invalidate, toast],
+  );
 
   const view = params.view ?? "all";
   const projectId = params.project ?? null;
@@ -209,7 +305,7 @@ export function IssuesPage({
   };
 
   return (
-    <View style={{ flex: 1 }}>
+    <View ref={rootRef} style={{ flex: 1 }}>
       <View
         style={[
           ui.s.row,
@@ -375,6 +471,10 @@ export function IssuesPage({
               workingAgents={workingAgents}
               onOpen={(id) => navigate("issue", { id })}
               onCreate={openCreate}
+              columnRef={(node) => registerColumn(column.key, node)}
+              dropActive={Boolean(drag && drag.over === column.key && drag.fromColumn !== column.key)}
+              draggingIssueId={drag?.issue.id ?? null}
+              drag={dragController}
             />
           ))}
         </ScrollView>
@@ -409,6 +509,31 @@ export function IssuesPage({
           />
         </ScrollView>
       )}
+
+      {drag ? (
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            left: drag.x - rootOrigin.current.x - 100,
+            top: drag.y - rootOrigin.current.y - 22,
+            width: 200,
+            padding: 10,
+            borderRadius: 8,
+            borderWidth: 1,
+            borderColor: ui.c.brand,
+            backgroundColor: ui.c.card,
+            boxShadow: ui.c.shadowLift,
+            zIndex: 100,
+            opacity: 0.95,
+          }}
+        >
+          <Text style={ui.s.idText}>{drag.issue.identifier}</Text>
+          <Text numberOfLines={2} style={{ fontSize: 13, lineHeight: 18, fontWeight: "500", color: ui.c.fg, marginTop: 2 }}>
+            {drag.issue.title}
+          </Text>
+        </View>
+      ) : null}
 
       <Modal
         title={t("Issues.28")}
@@ -499,6 +624,9 @@ function IssueCard({
   assignee,
   running,
   onPress,
+  columnKey,
+  drag,
+  dragging,
 }: {
   ui: ReturnType<typeof useUi>;
   issue: Issue;
@@ -506,7 +634,42 @@ function IssueCard({
   assignee?: { name: string; url?: string | null };
   running?: { name: string; avatar_url?: string | null };
   onPress(): void;
+  columnKey: string;
+  drag?: DragController;
+  dragging?: boolean;
 }) {
+  const dragRef = useRef(drag);
+  dragRef.current = drag;
+  const onPressRef = useRef(onPress);
+  onPressRef.current = onPress;
+  const issueRef = useRef(issue);
+  issueRef.current = issue;
+  const columnKeyRef = useRef(columnKey);
+  columnKeyRef.current = columnKey;
+
+  const panResponder = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (_event, gesture) => {
+        if (Platform.OS === "ios" || Platform.OS === "android" || !dragRef.current) return false;
+        return Math.abs(gesture.dx) > 8 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.2;
+      },
+      onPanResponderGrant: (_event, gesture) => {
+        dragRef.current?.start(issueRef.current, columnKeyRef.current, gesture.x0, gesture.y0);
+      },
+      onPanResponderMove: (_event, gesture) => {
+        dragRef.current?.move(gesture.moveX, gesture.moveY);
+      },
+      onPanResponderRelease: (_event, gesture) => {
+        dragRef.current?.drop(gesture.moveX, gesture.moveY);
+      },
+      onPanResponderTerminate: () => {
+        dragRef.current?.cancel();
+      },
+      onPanResponderTerminationRequest: () => false,
+      onShouldBlockNativeResponder: () => true,
+    }),
+  ).current;
+
   const priority = priorityMeta(issue.priority);
   const priorityColor =
     priority.tone === "danger"
@@ -517,10 +680,11 @@ function IssueCard({
           ? ui.c.brand
           : ui.c.muted;
   return (
+    <View {...panResponder.panHandlers}>
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${issue.identifier} ${issue.title}`}
-      onPress={onPress}
+      onPress={() => onPressRef.current()}
       style={({ pressed }) => [
         {
           paddingVertical: 12,
@@ -530,6 +694,7 @@ function IssueCard({
           borderColor: running ? `${ui.c.success}66` : ui.c.border,
           backgroundColor: ui.c.card,
           boxShadow: ui.c.shadow,
+          opacity: dragging ? 0.4 : 1,
         },
         pressed && ui.s.pressed,
       ]}
@@ -569,6 +734,7 @@ function IssueCard({
         <Text style={ui.s.tiny}>{relTime(issue.updated_at)}</Text>
       </View>
     </Pressable>
+    </View>
   );
 }
 
@@ -585,6 +751,10 @@ function BoardColumn({
   mineFilter,
   onOpen,
   onCreate,
+  columnRef,
+  dropActive,
+  draggingIssueId,
+  drag,
 }: {
   ui: Ui;
   column: (typeof BOARD)[number];
@@ -598,6 +768,10 @@ function BoardColumn({
   mineFilter?: (issue: Issue) => boolean;
   onOpen(id: string): void;
   onCreate(status?: string): void;
+  columnRef?: (node: View | null) => void;
+  dropActive?: boolean;
+  draggingIssueId?: string | null;
+  drag?: DragController;
 }) {
   const { api } = useWorkbench();
   const primary = usePagedQuery<Issue>(
@@ -627,7 +801,18 @@ function BoardColumn({
   };
   const loading = primary.loading && items.length === 0;
   return (
-    <View style={{ width, flexGrow: 1, borderRadius: 12, backgroundColor: `${ui.c.fill}66`, padding: 8 }}>
+    <View
+      ref={columnRef}
+      style={{
+        width,
+        flexGrow: 1,
+        borderRadius: 12,
+        backgroundColor: dropActive ? `${ui.c.accent}1f` : `${ui.c.fill}66`,
+        borderWidth: 2,
+        borderColor: dropActive ? ui.c.accent : "transparent",
+        padding: 6,
+      }}
+    >
       <View style={[ui.s.row, { gap: 6, height: 28, paddingHorizontal: 6, marginBottom: 8 }]}>
         <Icon name={column.icon} size={12} color={ui.c.muted} />
         <Text style={{ fontSize: 13, fontWeight: "500", color: ui.c.fg }}>{t(column.label)}</Text>
@@ -667,6 +852,9 @@ function BoardColumn({
               assignee={issue.assignee_id ? assigneeMap.get(issue.assignee_id) : undefined}
               running={workingAgents.get(issue.id)}
               onPress={() => onOpen(issue.id)}
+              columnKey={column.key}
+              drag={drag}
+              dragging={draggingIssueId === issue.id}
             />
           ))
         )}
