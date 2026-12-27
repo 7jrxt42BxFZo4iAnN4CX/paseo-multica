@@ -644,7 +644,7 @@ function IssueCard({
   drag?: DragController;
   dragging?: boolean;
 }) {
-  const { hideUnassigned } = useWorkbench();
+  const { hideUnassigned, hideCardProject } = useWorkbench();
   const dragRef = useRef(drag);
   dragRef.current = drag;
   const onPressRef = useRef(onPress);
@@ -721,7 +721,7 @@ function IssueCard({
       <Text numberOfLines={2} style={{ fontSize: 14, lineHeight: 21, fontWeight: "500", color: ui.c.fg, marginTop: 4 }}>
         {issue.title}
       </Text>
-      {project ? (
+      {project && !hideCardProject ? (
         <View style={[ui.s.row, { gap: 4, alignSelf: "flex-start", marginTop: 6 }]}>
           <Icon name="FolderKanban" size={11} color={ui.c.muted} />
           <Text numberOfLines={1} style={{ fontSize: 12, color: ui.c.muted }}>

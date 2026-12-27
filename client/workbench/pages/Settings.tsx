@@ -43,6 +43,7 @@ export function SettingsPage({ initialTab }: { initialTab?: "connection" | "work
   const [confirmRemove, setConfirmRemove] = useState<ServerView | null>(null);
   const [allowInternalBusy, setAllowInternalBusy] = useState(false);
   const [hideUnassignedBusy, setHideUnassignedBusy] = useState(false);
+  const [hideCardProjectBusy, setHideCardProjectBusy] = useState(false);
 
   const afterChange = async (message?: string) => {
     await ctx.reloadBootstrap();
@@ -102,6 +103,21 @@ export function SettingsPage({ initialTab }: { initialTab?: "connection" | "work
       toast.error(errorMessage(cause));
     } finally {
       setHideUnassignedBusy(false);
+    }
+  };
+
+  const toggleHideCardProject = async () => {
+    if (!connections || hideCardProjectBusy) return;
+    setHideCardProjectBusy(true);
+    try {
+      const next = !connections.hideCardProject;
+      await prefRpc({ hideCardProject: next });
+      await ctx.reloadConnections();
+      toast.show(next ? "Проект в карточках скрыт" : "Проект в карточках показан", { variant: "success" });
+    } catch (cause) {
+      toast.error(errorMessage(cause));
+    } finally {
+      setHideCardProjectBusy(false);
     }
   };
 
@@ -314,6 +330,34 @@ export function SettingsPage({ initialTab }: { initialTab?: "connection" | "work
             }}
           >
             <View style={{ width: 19, height: 19, borderRadius: 10, backgroundColor: connections?.hideUnassigned ? ui.c.accentFg : ui.c.muted }} />
+          </View>
+        </Pressable>
+        <Divider ui={ui} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Скрывать проект в карточках"
+          onPress={() => void toggleHideCardProject()}
+          disabled={hideCardProjectBusy}
+          style={({ pressed }) => [ui.s.row, { gap: 10, paddingVertical: 4 }, pressed && ui.s.pressed]}
+        >
+          <Icon name="FolderKanban" size={17} color={connections?.hideCardProject ? ui.c.accent : ui.c.muted} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={[ui.s.body, { fontWeight: "600" }]}>Скрывать проект в карточках</Text>
+            <Text style={ui.s.tiny}>
+              Не показывать название проекта Multica на карточках задач.
+            </Text>
+          </View>
+          <View
+            style={{
+              width: 40,
+              height: 23,
+              borderRadius: 12,
+              padding: 2,
+              alignItems: connections?.hideCardProject ? "flex-end" : "flex-start",
+              backgroundColor: connections?.hideCardProject ? ui.c.accent : ui.c.surface2,
+            }}
+          >
+            <View style={{ width: 19, height: 19, borderRadius: 10, backgroundColor: connections?.hideCardProject ? ui.c.accentFg : ui.c.muted }} />
           </View>
         </Pressable>
       </Card>

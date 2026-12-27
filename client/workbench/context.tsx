@@ -68,6 +68,8 @@ export interface WorkbenchValue {
   hostParentAgentId?: string | null;
   /** Hide the "Unassigned" placeholder/option across cards, lists and selectors. */
   hideUnassigned: boolean;
+  /** Hide the Multica project name on issue cards (useful when the panel is already scoped to one project). */
+  hideCardProject: boolean;
 }
 
 const WorkbenchContext = createContext<WorkbenchValue | null>(null);
@@ -268,6 +270,7 @@ export function WorkbenchProvider({
     hostWorkspaceId,
     hostParentAgentId,
     hideUnassigned: connections?.hideUnassigned === true,
+    hideCardProject: connections?.hideCardProject === true,
   };
 
   return (

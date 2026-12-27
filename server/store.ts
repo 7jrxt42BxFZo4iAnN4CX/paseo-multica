@@ -23,6 +23,7 @@ interface StoredState {
   allowInternal: boolean;
   coCreateDismissed: boolean;
   hideUnassigned: boolean;
+  hideCardProject: boolean;
   servers: StoredServer[];
 }
 
@@ -62,7 +63,7 @@ function seedState(): StoredState {
     createdAt: now,
     updatedAt: now,
   };
-  return { version: 1, activeServerId: server.id, allowInternal: false, coCreateDismissed: false, hideUnassigned: false, servers: [server] };
+  return { version: 1, activeServerId: server.id, allowInternal: false, coCreateDismissed: false, hideUnassigned: false, hideCardProject: false, servers: [server] };
 }
 
 function coerceState(raw: unknown): StoredState {
@@ -94,6 +95,7 @@ function coerceState(raw: unknown): StoredState {
     allowInternal: input.allowInternal === true,
     coCreateDismissed: input.coCreateDismissed === true,
     hideUnassigned: input.hideUnassigned === true,
+    hideCardProject: input.hideCardProject === true,
     servers,
   };
 }
@@ -150,6 +152,7 @@ function view(state: StoredState): ConnectionsView {
     allowInternal: state.allowInternal,
     coCreateDismissed: state.coCreateDismissed,
     hideUnassigned: state.hideUnassigned,
+    hideCardProject: state.hideCardProject,
     storePath: storeFile,
   };
 }
@@ -260,11 +263,13 @@ export async function savePreferences(input: {
   allowInternal?: boolean;
   coCreateDismissed?: boolean;
   hideUnassigned?: boolean;
+  hideCardProject?: boolean;
 }): Promise<ConnectionsView> {
   return mutate((state) => {
     if (typeof input.allowInternal === "boolean") state.allowInternal = input.allowInternal;
     if (typeof input.coCreateDismissed === "boolean") state.coCreateDismissed = input.coCreateDismissed;
     if (typeof input.hideUnassigned === "boolean") state.hideUnassigned = input.hideUnassigned;
+    if (typeof input.hideCardProject === "boolean") state.hideCardProject = input.hideCardProject;
     return view(state);
   });
 }
