@@ -1196,5 +1196,20 @@
   "PaseoPanel.97": "Paseo",
   "PaseoPanel.98": "No comments yet.",
   "PaseoPanel.99": "Leave a comment… (Enter to send)",
-  "PaseoPanel.100": "Write a comment…"
+  "PaseoPanel.100": "Write a comment…",
+  "PaseoPanel.101": "Unassign",
+  "PaseoPanel.102": "The selected project is unavailable or ambiguous. Choose a project or all issues.",
+  "PaseoPanel.103": "Project is not available",
+  "PaseoPanel.104": "Main Paseo agent is not available in this workspace — choose a session explicitly.",
+  "PaseoPanel.105": "Multica issue task",
+  "PaseoPanel.106": "Description:",
+  "PaseoPanel.107": "Context:",
+  "PaseoPanel.108": "User comment:",
+  "PaseoPanel.109": "New comment on issue:",
+  "PaseoPanel.110": "New reply to a comment on issue:",
+  "PaseoPanel.111": "Replying to comment {{a}}:",
+  "PaseoPanel.112": "Agent",
+  "PaseoPanel.113": "status",
+  "PaseoPanel.114": "priority",
+  "PaseoPanel.115": "Paseo-only mode is active. In the full-screen console comments are saved to Multica only; open the Multica workspace panel to dispatch them to Paseo."
 }

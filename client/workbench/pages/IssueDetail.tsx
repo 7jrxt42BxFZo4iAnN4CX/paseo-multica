@@ -6,6 +6,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Modal as RNModal,
   Text,
   TextInput,
   View,
@@ -15,12 +16,13 @@ import {
 import { Avatar, Btn, Divider, Empty, ErrorNote, Field, IconBtn, LoadingRow, Tag, enterToSend, useUi, type Ui , Select } from "../bits";
 import { MarkdownWithHtml } from "../MarkdownWithHtml";
 import { PaseoIssueActions, relayCommentToMain } from "../PaseoIssueBridge";
-import { markCommentsSeen } from "../comment-counts";
+import { markCommentsSeen, seenCommentKey, useCommentCounts } from "../comment-counts";
 import { useKeyboardInset } from "../../use-keyboard-inset";
 import { asList, asRecord, useQuery } from "../api";
 import { refreshInboxBadge } from "../badge";
 import { useWorkbench } from "../context";
 import {
+  displayMentions,
   fmtDateTime,
   issueStatusColor,
   issueStatusIcon,
@@ -136,7 +138,12 @@ export function IssueDetailPage({ issueId, onClose }: { issueId: string; onClose
     { query: { limit: 50 }, select: (data) => asList<Project>(data, "projects") },
     key,
   );
-  const agentsQuery = useQuery(api, "/api/agents", { query: { limit: 50 }, select: (data) => asList<Agent>(data, "agents") }, key);
+  const agentsQuery = useQuery(
+    api,
+    paseoMode ? null : "/api/agents",
+    { query: { limit: 50 }, select: (data) => asList<Agent>(data, "agents") },
+    `${key}:agents:${paseoMode ? "off" : "on"}`,
+  );
   const membersQuery = useQuery(
     api,
     workspaceId ? `/api/workspaces/${workspaceId}/members` : null,
@@ -162,9 +169,9 @@ export function IssueDetailPage({ issueId, onClose }: { issueId: string; onClose
 
   const activeTaskQuery = useQuery(
     api,
-    issueId ? `/api/issues/${issueId}/active-task` : null,
+    issueId && !paseoMode ? `/api/issues/${issueId}/active-task` : null,
     { pollMs: 5000, select: (data) => asList<ActiveTask>(data, "tasks") },
-    key,
+    `${key}:active-task:${paseoMode ? "off" : "on"}`,
   );
   const activeTasks = (activeTaskQuery.data ?? []).filter(
     (task) => task.status === "running" || task.status === "queued" || task.status === "pending" || task.status === "waiting",
@@ -177,11 +184,14 @@ export function IssueDetailPage({ issueId, onClose }: { issueId: string; onClose
 
   const insights = useIssueInsights(issueId, bump, !ctx.loading);
   const runs = insights.runs;
+  const commentCounts = useCommentCounts([issueId], `${issueId}:${bump}`);
+  const totalComments = commentCounts[issueId];
 
   useEffect(() => {
     if (!issueId || insights.loading || insights.loadedFor !== issueId) return;
-    markCommentsSeen(issueId, insights.comments.length);
-  }, [issueId, insights.loading, insights.loadedFor, insights.comments.length]);
+    const count = typeof totalComments === "number" ? totalComments : insights.comments.length;
+    markCommentsSeen(seenCommentKey(ctx.server?.id, ctx.workspaceId, issueId), count);
+  }, [issueId, insights.loading, insights.loadedFor, insights.comments.length, totalComments, ctx.server?.id, ctx.workspaceId]);
   const triggerOf = (task: ActiveTask): string | null => {
     const att = runs.find((run) => run.id === task.id)?.attribution ?? task.attribution ?? null;
     return att?.evidence?.kind === "comment" ? (att.evidence.ref_id ?? null) : null;
@@ -295,10 +305,12 @@ export function IssueDetailPage({ issueId, onClose }: { issueId: string; onClose
     if (!issue || sendingRef.current) return;
     const draft = (drafts[key] ?? "").trim();
     if (!draft) return;
-    const content = (mentions[key] ?? []).reduce(
-      (text, item) => text.split(`@${item.name}`).join(`[@${item.name}](mention://agent/${item.id})`),
-      draft,
-    );
+    const content = paseoMode
+      ? displayMentions(draft)
+      : (mentions[key] ?? []).reduce(
+          (text, item) => text.split(`@${item.name}`).join(`[@${item.name}](mention://agent/${item.id})`),
+          draft,
+        );
     sendingRef.current = true;
     setSendingKey(key);
     try {
@@ -576,6 +588,11 @@ export function IssueDetailPage({ issueId, onClose }: { issueId: string; onClose
 
   const content = (
     <>
+      {paseoMode && !hostWorkspaceId ? (
+        <View style={[ui.s.panel, { padding: 10 }]}>
+          <Text style={ui.s.tiny}>{t("PaseoPanel.115")}</Text>
+        </View>
+      ) : null}
       <View style={{ gap: 8 }}>
         <Text
           style={{
@@ -959,7 +976,7 @@ export function IssueDetailPage({ issueId, onClose }: { issueId: string; onClose
             ui={ui}
             value={issue.assignee_id ? `${issue.assignee_type}:${issue.assignee_id}` : ""}
             disabled={busy}
-            placeholder={hideUnassigned ? "" : t("IssueDetail.69")}
+            placeholder={hideUnassigned && !issue.assignee_id ? "" : t("IssueDetail.69")}
             onChange={(next) => {
               if (!next) {
                 void updateIssue({ assignee_type: null, assignee_id: null }, t("IssueDetail.99"));
@@ -970,7 +987,15 @@ export function IssueDetailPage({ issueId, onClose }: { issueId: string; onClose
               void updateIssue({ assignee_type: kind, assignee_id: id }, t("IssueDetail.102", { a: name ?? "" }));
             }}
             options={[
-              ...(hideUnassigned ? [] : [{ value: "", label: t("IssueDetail.100"), icon: "UserMinus" }]),
+              ...(hideUnassigned && !issue.assignee_id
+                ? []
+                : [
+                    {
+                      value: "",
+                      label: hideUnassigned ? t("PaseoPanel.101") : t("IssueDetail.100"),
+                      icon: "UserMinus",
+                    },
+                  ]),
               ...(paseoMode
                 ? []
                 : agents.map((agent) => ({ value: `agent:${agent.id}`, label: agent.name, icon: "Bot" }))),
@@ -1237,23 +1262,50 @@ export function IssueDetailPage({ issueId, onClose }: { issueId: string; onClose
         </Modal.Content>
       </Modal>
 
-      <Modal
-        title={t("IssueDetail.93")}
-        icon={<Icon name="TriangleAlert" size={16} color={ui.c.danger} />}
-        open={confirmDelete}
-        onOpenChange={setConfirmDelete}
-      >
-        <Modal.Content contentContainerStyle={modalContentStyle}>
-          <View style={{ gap: 12 }}>
-            <Text style={ui.s.body}>{t("IssueDetail.117")} {issue.identifier}{t("IssueDetail.118")}</Text>
-            {children.length > 0 ? <Text style={ui.s.muted}>{t("IssueDetail.152", { a: children.length })}</Text> : null}
-            <View style={[ui.s.row, { justifyContent: "flex-end", gap: 8 }]}>
-              <Btn ui={ui} label={t("AgentDetail.40")} onPress={() => setConfirmDelete(false)} />
-              <Btn ui={ui} label={t("SquadDetail.21")} tone="danger" busy={busy} onPress={() => void removeIssue()} />
+      {confirmDelete ? (
+        <RNModal transparent visible animationType="fade" onRequestClose={() => setConfirmDelete(false)}>
+          <View
+            style={{
+              flex: 1,
+              backgroundColor: ui.c.scrim,
+              alignItems: "center",
+              justifyContent: "center",
+              padding: compact ? 8 : 20,
+            }}
+          >
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t("Execution.32")}
+              onPress={() => setConfirmDelete(false)}
+              style={StyleSheet.absoluteFill}
+            />
+            <View
+              style={{
+                width: "90%",
+                maxWidth: 440,
+                backgroundColor: ui.c.card,
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: ui.c.border,
+                padding: dk === 2 ? 12 : 16,
+                gap: 12,
+                boxShadow: ui.c.shadowLift,
+              }}
+            >
+              <View style={[ui.s.row, { gap: 8 }]}>
+                <Icon name="TriangleAlert" size={18} color={ui.c.danger} />
+                <Text style={[ui.s.h2]}>{t("IssueDetail.93")}</Text>
+              </View>
+              <Text style={ui.s.body}>{t("IssueDetail.117")} {issue.identifier}{t("IssueDetail.118")}</Text>
+              {children.length > 0 ? <Text style={ui.s.muted}>{t("IssueDetail.152", { a: children.length })}</Text> : null}
+              <View style={[ui.s.row, { justifyContent: "flex-end", gap: 8 }]}>
+                <Btn ui={ui} label={t("AgentDetail.40")} onPress={() => setConfirmDelete(false)} />
+                <Btn ui={ui} label={t("SquadDetail.21")} tone="danger" busy={busy} onPress={() => void removeIssue()} />
+              </View>
             </View>
           </View>
-        </Modal.Content>
-      </Modal>
+        </RNModal>
+      ) : null}
 
       <RunsModal
         ui={ui}
@@ -1663,7 +1715,7 @@ function CommentCard({
   const author = commentAuthor(item, agents, members);
   const isMcp = item.actor_source === "mcp";
   const showAvatar = !(isMcp && hideMcpAvatar);
-  const displayName = isMcp && mcpAuthorAsAgent ? "Agent" : author.name;
+  const displayName = isMcp && mcpAuthorAsAgent ? t("PaseoPanel.112") : author.name;
   const resolved = Boolean(item.resolved_at);
   const sourceTask = item.source_task_id ? runs.find((run) => run.id === item.source_task_id) ?? null : null;
   const running = sourceTask?.status === "running";

@@ -119,12 +119,15 @@ export function createHandlers() {
     }
     const workspaces = probe.workspaces ?? [];
     if (workspaces.length > 0) {
-      const current = workspaces.find((workspace) => workspace.id === server.workspaceId);
+      const expectedWorkspaceId = server.workspaceId;
+      const current = workspaces.find((workspace) => workspace.id === expectedWorkspaceId);
       if (current) {
-        if (current.slug !== server.workspaceSlug) await updateWorkspaceMeta(server.id, current.id, current.slug);
+        if (current.slug !== server.workspaceSlug) {
+          await updateWorkspaceMeta(server.id, current.id, current.slug, expectedWorkspaceId);
+        }
       } else {
         const first = workspaces[0];
-        await updateWorkspaceMeta(server.id, first.id, first.slug);
+        await updateWorkspaceMeta(server.id, first.id, first.slug, expectedWorkspaceId);
       }
     }
     const view = await readConnections();
@@ -220,13 +223,17 @@ export function createHandlers() {
   const issueInsights = async (
     input: RpcInput<typeof issueInsightsRpc>,
   ): Promise<RpcOutput<typeof issueInsightsRpc>> => {
-    const server = await resolveServer();
-    const call = async (path: string) => {
-      const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 12000));
-      const fetch = requestMultica({ server, method: "GET", path, workspaceId: server.workspaceId, allowInternal: server.allowInternal, timeoutMs: 12000 }).then((r) => (r.ok ? r.data : null));
+    const server = await resolveServer(input.serverId);
+    const workspaceId = input.workspaceId === undefined ? server.workspaceId : input.workspaceId;
+    type Part = { ok: boolean; data: unknown };
+    const call = async (path: string): Promise<Part> => {
+      const timeout = new Promise<Part>((resolve) => setTimeout(() => resolve({ ok: false, data: null }), 12000));
+      const fetch = requestMultica({ server, method: "GET", path, workspaceId, allowInternal: server.allowInternal, timeoutMs: 12000 })
+        .then((r): Part => (r.ok ? { ok: true, data: r.data } : { ok: false, data: null }))
+        .catch((): Part => ({ ok: false, data: null }));
       return Promise.race([fetch, timeout]);
     };
-    const [runsRaw, usageRaw, timelineRaw, commentsRaw] = await Promise.all([
+    const [runsPart, usagePart, timelinePart, commentsPart] = await Promise.all([
       call(`/api/issues/${input.issueId}/task-runs?limit=200`),
       call(`/api/issues/${input.issueId}/usage`),
       call(`/api/issues/${input.issueId}/timeline?limit=200`),
@@ -243,21 +250,29 @@ export function createHandlers() {
       return [];
     };
     const clip = (v: unknown, n: number) => (typeof v === "string" ? v.slice(0, n) : v);
-    const runs = asArr(runsRaw).map((r) => ({ ...r, result: r.result && typeof r.result === "object" ? { ...r.result, output: clip((r.result as Record<string, unknown>).output, 300) } : r.result }));
-    const timeline = asArr(timelineRaw).map((e) => ({ ...e, details: e.details && typeof e.details === "object" ? { ...e.details, handoff_note: clip((e.details as Record<string, unknown>).handoff_note, 400) } : e.details }));
+    const runs = asArr(runsPart.data).map((r) => ({ ...r, result: r.result && typeof r.result === "object" ? { ...r.result, output: clip((r.result as Record<string, unknown>).output, 300) } : r.result }));
+    const timeline = asArr(timelinePart.data).map((e) => ({ ...e, details: e.details && typeof e.details === "object" ? { ...e.details, handoff_note: clip((e.details as Record<string, unknown>).handoff_note, 400) } : e.details }));
     let commentBudget = COMMENTS_CONTENT_BUDGET;
-    const comments = asArr(commentsRaw).map((c) => {
+    const comments = asArr(commentsPart.data).map((c) => {
       if (typeof c.content !== "string") return { ...c };
       const content = c.content.slice(0, Math.min(COMMENT_CONTENT_LIMIT, commentBudget));
       commentBudget -= content.length;
       return { ...c, content };
     });
+    const failed = {
+      runs: !runsPart.ok,
+      usage: !usagePart.ok,
+      timeline: !timelinePart.ok,
+      comments: !commentsPart.ok,
+    };
+    const failedAny = failed.runs || failed.usage || failed.timeline || failed.comments;
     return {
       runs,
-      usage: usageRaw && typeof usageRaw === "object" && !Array.isArray(usageRaw) ? (usageRaw as Record<string, unknown>) : {},
+      usage: usagePart.ok && usagePart.data && typeof usagePart.data === "object" && !Array.isArray(usagePart.data) ? (usagePart.data as Record<string, unknown>) : {},
       timeline,
       comments,
-      error: null,
+      failed,
+      error: failedAny ? "err.insights_partial" : null,
     };
   };
 
@@ -303,60 +318,114 @@ export function createHandlers() {
   // multiple panels) reuse cached counts without staleness. Keys include the
   // server/workspace because the same issue id never mixes across workspaces.
   const commentCountCache = new Map<string, { count: number; at: number }>();
+  const commentCountRetryAt = new Map<string, number>();
+  const commentCountInflight = new Map<string, Promise<number | null>>();
   const COMMENT_COUNT_TTL_MS = 5_000;
+  const COMMENT_COUNT_RETRY_MS = 15_000;
   const COMMENT_COUNT_CACHE_MAX = 4_000;
   const COMMENT_COUNT_LIMIT = 2_000;
   const cacheKey = (serverId: string, workspaceId: string | null | undefined, issueId: string) =>
     `${serverId}:${workspaceId ?? ""}:${issueId}`;
+  // One global outbound cap for comment-count fetches across all RPC calls.
+  let commentFetchActive = 0;
+  const commentFetchWaiters: Array<() => void> = [];
+  const acquireCommentFetch = () =>
+    commentFetchActive < 4
+      ? (commentFetchActive++, Promise.resolve())
+      : new Promise<void>((resolve) => {
+          commentFetchWaiters.push(() => {
+            commentFetchActive++;
+            resolve();
+          });
+        });
+  const releaseCommentFetch = () => {
+    commentFetchActive--;
+    commentFetchWaiters.shift()?.();
+  };
   const commentCounts = async (
     input: RpcInput<typeof issueCommentCountsRpc>,
   ): Promise<RpcOutput<typeof issueCommentCountsRpc>> => {
-    const server = await resolveServer();
+    const server = await resolveServer(input.serverId);
+    const workspaceId = input.workspaceId === undefined ? server.workspaceId : input.workspaceId;
     const counts: Record<string, number> = {};
     const missing: string[] = [];
+    const seenIds = new Set<string>();
     const now = Date.now();
     for (const id of input.issueIds) {
-      const key = cacheKey(server.id, server.workspaceId, id);
+      if (seenIds.has(id)) continue;
+      seenIds.add(id);
+      const key = cacheKey(server.id, workspaceId, id);
       const cached = commentCountCache.get(key);
       if (cached && now - cached.at < COMMENT_COUNT_TTL_MS) {
         // Touch for LRU-ish eviction order.
         commentCountCache.delete(key);
         commentCountCache.set(key, cached);
         counts[id] = cached.count;
-      } else missing.push(id);
+      } else if ((commentCountRetryAt.get(key) ?? 0) > now) {
+        if (cached) counts[id] = cached.count;
+      } else {
+        missing.push(id);
+      }
     }
-    let cursor = 0;
-    const worker = async () => {
-      while (cursor < missing.length) {
-        const id = missing[cursor++]!;
-        const key = cacheKey(server.id, server.workspaceId, id);
+    const fetchOne = (id: string, key: string): Promise<number | null> => {
+      const existing = commentCountInflight.get(key);
+      if (existing) return existing;
+      const task = (async (): Promise<number | null> => {
+        await acquireCommentFetch();
+        try {
+          const result = await requestMultica({
+            server,
+            method: "GET",
+            path: `/api/issues/${id}/comments`,
+            query: { limit: COMMENT_COUNT_LIMIT, summary: true },
+            workspaceId,
+            allowInternal: server.allowInternal,
+            timeoutMs: 8000,
+          });
+          if (!result.ok) {
+            commentCountRetryAt.set(key, Date.now() + COMMENT_COUNT_RETRY_MS);
+            return null;
+          }
+          const data = result.data as unknown;
+          let count: number | null = null;
+          if (Array.isArray(data)) count = data.length;
+          else if (data && typeof data === "object") {
+            const payload = data as Record<string, unknown>;
+            if (typeof payload.total === "number" && Number.isInteger(payload.total) && payload.total >= 0) {
+              count = payload.total;
+            } else if (Array.isArray(payload.comments)) {
+              count = payload.comments.length;
+            }
+          }
+          if (count === null) {
+            commentCountRetryAt.set(key, Date.now() + COMMENT_COUNT_RETRY_MS);
+            return null;
+          }
+          commentCountRetryAt.delete(key);
+          return count;
+        } catch {
+          commentCountRetryAt.set(key, Date.now() + COMMENT_COUNT_RETRY_MS);
+          return null;
+        } finally {
+          releaseCommentFetch();
+        }
+      })();
+      commentCountInflight.set(key, task);
+      void task.finally(() => {
+        if (commentCountInflight.get(key) === task) commentCountInflight.delete(key);
+      });
+      return task;
+    };
+    await Promise.all(
+      missing.map(async (id) => {
+        const key = cacheKey(server.id, workspaceId, id);
         const previous = commentCountCache.get(key);
-        const result = await requestMultica({
-          server,
-          method: "GET",
-          path: `/api/issues/${id}/comments`,
-          query: { limit: COMMENT_COUNT_LIMIT, summary: true },
-          workspaceId: server.workspaceId,
-          allowInternal: server.allowInternal,
-          timeoutMs: 8000,
-        }).catch(() => null);
-        if (!result || !result.ok) {
+        const count = await fetchOne(id, key);
+        if (count === null) {
           // Do not cache transient failures as zero; keep the last known count
           // if we have one so cards don't flicker between counts.
           if (previous) counts[id] = previous.count;
-          continue;
-        }
-        const data = result.data as unknown;
-        let count: number | null = null;
-        if (Array.isArray(data)) count = data.length;
-        else if (data && typeof data === "object") {
-          const payload = data as Record<string, unknown>;
-          if (typeof payload.total === "number" && Number.isFinite(payload.total)) count = payload.total;
-          else if (Array.isArray(payload.comments)) count = payload.comments.length;
-        }
-        if (count === null) {
-          if (previous) counts[id] = previous.count;
-          continue;
+          return;
         }
         counts[id] = count;
         commentCountCache.delete(key);
@@ -365,10 +434,8 @@ export function createHandlers() {
           const oldest = commentCountCache.keys().next().value;
           if (oldest !== undefined) commentCountCache.delete(oldest);
         }
-      }
-    };
-    const workers = Math.min(4, missing.length);
-    await Promise.all(Array.from({ length: workers }, () => worker()));
+      }),
+    );
     return { counts };
   };
 

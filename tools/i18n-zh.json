@@ -1196,5 +1196,20 @@
   "PaseoPanel.97": "Paseo",
   "PaseoPanel.98": "暂无评论。",
   "PaseoPanel.99": "写下评论…（Enter 发送）",
-  "PaseoPanel.100": "写下评论…"
+  "PaseoPanel.100": "写下评论…",
+  "PaseoPanel.101": "取消指派",
+  "PaseoPanel.102": "所选项目不可用或存在歧义。请选择项目或全部任务。",
+  "PaseoPanel.103": "项目不可用",
+  "PaseoPanel.104": "此工作区没有可用的主要 Paseo 代理 — 请明确选择会话。",
+  "PaseoPanel.105": "Multica 任务",
+  "PaseoPanel.106": "描述：",
+  "PaseoPanel.107": "上下文：",
+  "PaseoPanel.108": "用户评论：",
+  "PaseoPanel.109": "任务的新评论：",
+  "PaseoPanel.110": "任务评论的新回复：",
+  "PaseoPanel.111": "回复评论 {{a}}：",
+  "PaseoPanel.112": "Agent",
+  "PaseoPanel.113": "状态",
+  "PaseoPanel.114": "优先级",
+  "PaseoPanel.115": "已启用 Paseo 专用模式。在全屏控制台中评论只会保存到 Multica；请在 Multica 工作区面板中打开以派发给 Paseo。"
 }

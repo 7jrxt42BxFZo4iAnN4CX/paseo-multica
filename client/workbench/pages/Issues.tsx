@@ -10,7 +10,7 @@ import { IssueRow } from "../parts";
 import { WORK_VIEWS } from "../Nav";
 import { useWorkingAgents, type WorkingAgent } from "../Execution";
 import { CreateIssueModal } from "../IssueCreate";
-import { readSeenCommentCount, useCommentCounts } from "../comment-counts";
+import { readSeenCommentCount, seenCommentKey, useCommentCounts } from "../comment-counts";
 
 // 服务端 status_category 只有 unstarted/started/done/closed 四个粗桶（backlog/todo 等同 unstarted）；
 // 回退列按细 category 客户端切分，工作流列为精确 status 查询。
@@ -99,10 +99,12 @@ export function IssuesPage({
   hideProjectChip = false,
   embedded = false,
   projectControl,
+  projectOverride,
 }: {
   hideProjectChip?: boolean;
   embedded?: boolean;
   projectControl?: ReactNode;
+  projectOverride?: string | null;
 } = {}) {
   const ctx = useWorkbench();
   const { theme, compact, narrow, stacked, navCollapsed, api, statuses, bump, workspaceId, navigate, params, toast, invalidate, user, hideNewButton, paseoMode, density, locale } = ctx;
@@ -198,7 +200,7 @@ export function IssuesPage({
   );
 
   const view = params.view ?? "all";
-  const projectId = params.project ?? null;
+  const projectId = projectOverride !== undefined ? projectOverride : (params.project ?? null);
   const [mode, setMode] = useState<"board" | "list">(compact ? "list" : "board");
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
@@ -232,18 +234,17 @@ export function IssuesPage({
       exact: false,
     }));
     const workflows = workflowsQuery.data ?? [];
-    const workflow = workflows.find((entry) => entry.is_default) ?? workflows[0];
+    const workflow = workflows.find((entry) => entry.is_default);
     const steps = workflow?.steps ?? [];
-    if (steps.length === 0 || statuses.length === 0) return builtins;
+    if (statuses.length === 0) return builtins;
     const byKey = new Map(statuses.map((entry) => [entry.key, entry]));
     const statusOrder = new Map(statuses.map((entry, index) => [entry.key, index]));
     const seen = new Set<string>();
     const next: BoardColumnDef[] = [];
-    for (const step of steps) {
-      const key = step.status_key;
-      if (!key || seen.has(key)) continue;
+    const pushStatus = (key: string) => {
+      if (seen.has(key)) return;
       const entry = byKey.get(key);
-      if (!entry) continue;
+      if (!entry) return;
       seen.add(key);
       const category = String(entry.category ?? "");
       next.push({
@@ -256,7 +257,13 @@ export function IssuesPage({
         categories: [category],
         color: entry.color,
       });
+    };
+    for (const step of steps) {
+      if (step.status_key) pushStatus(step.status_key);
     }
+    // Statuses outside the default workflow (other project workflows, statuses
+    // removed from the workflow) still get columns so their issues never vanish.
+    for (const entry of statuses) pushStatus(entry.key);
     if (next.length === 0) return builtins;
     // Group columns by category bucket (closed/cancelled statuses last) and
     // preserve the workspace status order inside each bucket.
@@ -268,7 +275,7 @@ export function IssuesPage({
     return next;
   }, [statuses, workflowsQuery.data, locale]);
   columnsRef.current = columns;
-  const workingAgents = useWorkingAgents(api, listKey);
+  const workingAgents = useWorkingAgents(api, listKey, !paseoMode);
   const request = useMemo(() => {
     const when: Record<string, string | number> = {
       sort: "updated_at",
@@ -286,7 +293,7 @@ export function IssuesPage({
 
   const myAgentsQuery = useQuery(
     api,
-    view === "mine" && user?.id ? "/api/agents" : null,
+    view === "mine" && user?.id && !paseoMode ? "/api/agents" : null,
     {
       query: { include_archived: "true", limit: 100 },
       pollMs: 15000,
@@ -295,8 +302,8 @@ export function IssuesPage({
     `${listKey}:myagents`,
   );
   const mineIds = useMemo(
-    () => (view === "mine" && user?.id ? [user.id, ...(myAgentsQuery.data ?? [])] : null),
-    [view, user?.id, myAgentsQuery.data],
+    () => (view === "mine" && user?.id ? [user.id, ...(paseoMode ? [] : (myAgentsQuery.data ?? []))] : null),
+    [view, user?.id, myAgentsQuery.data, paseoMode],
   );
   const mineFilter = useCallback(
     (issue: Issue) => Boolean(mineIds && issue.assignee_id && mineIds.includes(issue.assignee_id)),
@@ -333,9 +340,9 @@ export function IssuesPage({
   );
   const agents = useQuery(
     api,
-    "/api/agents",
+    paseoMode ? null : "/api/agents",
     { query: { limit: 50 }, select: (data) => asList<Agent>(data, "agents") },
-    listKey,
+    `${listKey}:agents:${paseoMode ? "off" : "on"}`,
   );
   const members = useQuery(
     api,
@@ -352,7 +359,7 @@ export function IssuesPage({
   );
   const assigneeMap = useMemo(() => {
     const map = new Map<string, { name: string; url?: string | null }>();
-    for (const agent of agents.data ?? []) map.set(agent.id, { name: agent.name, url: agent.avatar_url });
+    for (const agent of paseoMode ? [] : (agents.data ?? [])) map.set(agent.id, { name: agent.name, url: agent.avatar_url });
     for (const raw of members.data ?? []) {
       const person = asRecord(raw.user);
       const id = str(person.id ?? raw.user_id ?? raw.id);
@@ -745,7 +752,7 @@ function IssueCard({
   dragging?: boolean;
   commentCount?: number;
 }) {
-  const { hideUnassigned, hideCardProject, priorityDots, density } = useWorkbench();
+  const { hideUnassigned, hideCardProject, priorityDots, density, server, workspaceId } = useWorkbench();
   const dk = density === "dense" ? 2 : density === "compact" ? 1 : 0;
   const dragRef = useRef(drag);
   dragRef.current = drag;
@@ -788,7 +795,7 @@ function IssueCard({
         : priority.tone === "accent"
           ? ui.c.brand
           : ui.c.muted;
-  const seen = readSeenCommentCount(issue.id);
+  const seen = readSeenCommentCount(seenCommentKey(server?.id, workspaceId, issue.id));
   const newComments =
     typeof commentCount === "number" && seen !== null ? Math.max(0, commentCount - seen) : 0;
   const showComments = typeof commentCount === "number" && commentCount > 0;
@@ -1000,6 +1007,10 @@ function BoardColumn({
         {loading ? (
           <View style={{ paddingVertical: 18, alignItems: "center" }}>
             <ActivityIndicator size="small" color={ui.c.muted} />
+          </View>
+        ) : primary.error && items.length === 0 ? (
+          <View style={{ paddingVertical: 16, paddingHorizontal: 8 }}>
+            <ErrorNote ui={ui} message={primary.error} onRetry={primary.refresh} />
           </View>
         ) : items.length === 0 ? (
           <Text style={[ui.s.tiny, { textAlign: "center", paddingVertical: 26 }]}>{t("Issues.54")}</Text>

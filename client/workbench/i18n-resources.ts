@@ -1265,7 +1265,22 @@ export const resources = {
     "97": "Paseo",
     "98": "No comments yet.",
     "99": "Leave a comment… (Enter to send)",
-    "100": "Write a comment…"
+    "100": "Write a comment…",
+    "101": "Unassign",
+    "102": "The selected project is unavailable or ambiguous. Choose a project or all issues.",
+    "103": "Project is not available",
+    "104": "Main Paseo agent is not available in this workspace — choose a session explicitly.",
+    "105": "Multica issue task",
+    "106": "Description:",
+    "107": "Context:",
+    "108": "User comment:",
+    "109": "New comment on issue:",
+    "110": "New reply to a comment on issue:",
+    "111": "Replying to comment {{a}}:",
+    "112": "Agent",
+    "113": "status",
+    "114": "priority",
+    "115": "Paseo-only mode is active. In the full-screen console comments are saved to Multica only; open the Multica workspace panel to dispatch them to Paseo."
   }
 },
   "zh-CN": {
@@ -2533,7 +2548,22 @@ export const resources = {
     "97": "Paseo",
     "98": "暂无评论。",
     "99": "写下评论…（Enter 发送）",
-    "100": "写下评论…"
+    "100": "写下评论…",
+    "101": "取消指派",
+    "102": "所选项目不可用或存在歧义。请选择项目或全部任务。",
+    "103": "项目不可用",
+    "104": "此工作区没有可用的主要 Paseo 代理 — 请明确选择会话。",
+    "105": "Multica 任务",
+    "106": "描述：",
+    "107": "上下文：",
+    "108": "用户评论：",
+    "109": "任务的新评论：",
+    "110": "任务评论的新回复：",
+    "111": "回复评论 {{a}}：",
+    "112": "Agent",
+    "113": "状态",
+    "114": "优先级",
+    "115": "已启用 Paseo 专用模式。在全屏控制台中评论只会保存到 Multica；请在 Multica 工作区面板中打开以派发给 Paseo。"
   }
 },
 } as const;

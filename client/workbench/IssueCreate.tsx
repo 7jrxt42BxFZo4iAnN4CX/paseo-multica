@@ -204,15 +204,15 @@ export function CreateIssueModal({
   );
   const agentsQ = useQuery(
     api,
-    "/api/agents",
+    paseoMode ? null : "/api/agents",
     { query: { limit: 100 }, select: (data) => asList<Agent>(data, "agents") },
-    `${listKey}:create-agents`,
+    `${listKey}:create-agents:${paseoMode ? "off" : "on"}`,
   );
   const squadsQ = useQuery(
     api,
-    "/api/squads",
+    paseoMode ? null : "/api/squads",
     { query: { limit: 100 }, select: (data) => asList<Squad>(data, "squads") },
-    `${listKey}:create-squads`,
+    `${listKey}:create-squads:${paseoMode ? "off" : "on"}`,
   );
   const membersQ = useQuery(
     api,
@@ -464,7 +464,8 @@ export function CreateIssueModal({
         .split("\n")
         .map((line) => line.trim())
         .find(Boolean) ?? t("PaseoPanel.64");
-      const issueTitle = firstLine.replace(/^#+\s*/, "").slice(0, 90);
+      const stripped = firstLine.replace(/^#+\s*/, "").trim();
+      const issueTitle = (stripped || firstLine).slice(0, 90);
       const defaultStatus = status || statuses.find((entry) => entry.key === "todo")?.key || statuses[0]?.key || "";
       let issueRef = pendingIssue;
       if (!issueRef) {
@@ -484,19 +485,21 @@ export function CreateIssueModal({
         }
         const created =
           result.data && typeof result.data === "object" ? (result.data as Issue) : null;
+        if (!created || typeof created.id !== "string" || !created.id) {
+          // A successful HTTP status without an issue id is not a created issue:
+          // do not invent an identifier and never dispatch a phantom task.
+          setBusy(false);
+          setError(t("CreateIssue.errorUnknown"));
+          return;
+        }
         invalidate();
-        issueRef = (created && created.id
-          ? created
-          : {
-              identifier: issueTitle,
-              title: issueTitle,
-              description: rawPrompt,
-              status: defaultStatus || "todo",
-              priority,
-            }) as Issue;
+        issueRef = created;
         setPendingIssue(issueRef);
       }
-      const promptForPaseo = buildIssuePrompt(issueRef, paseoNote);
+      const promptForPaseo = buildIssuePrompt(
+        { ...issueRef, description: rawPrompt || issueRef.description },
+        paseoNote,
+      );
       try {
         const dispatched = await dispatchIssueToPaseo({
           paseo,

@@ -4,8 +4,8 @@ import { useWorkspace } from "@getpaseo/plugin/client";
 import { Icon, Loading, Modal } from "@getpaseo/plugin/client/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Modal as RNModal, Pressable, ScrollView, Text, View } from "react-native";
-import { asList, useApi, useQuery } from "./api";
-import { Empty, ErrorNote, injectChrome, useUi } from "./bits";
+import { asList, useQuery } from "./api";
+import { Btn, Empty, ErrorNote, injectChrome, useUi } from "./bits";
 import { WorkbenchProvider, useWorkbench, type PageKey } from "./context";
 import { t } from "./i18n";
 import { IssueDetailPage } from "./pages/IssueDetail";
@@ -22,7 +22,6 @@ import type { Project } from "./model";
  * Switching to another chat/workspace mounts that workspace's panel with its own state, so each
  * project gets its own board automatically.
  */
-const SCREEN_ID = "multica";
 const PANEL_ID = "multica-board";
 
 type ProjectChoice = "auto" | "all" | string;
@@ -70,11 +69,14 @@ function candidates(snapshot: PluginWorkspaceSnapshot | null): string[] {
   return result;
 }
 
-function matchProject(projects: Project[], names: string[]): Project | null {
-  if (names.length === 0 || projects.length === 0) return null;
+type ProjectMatch = { project: Project | null; ambiguous: boolean };
+
+function matchProject(projects: Project[], names: string[]): ProjectMatch {
+  if (names.length === 0 || projects.length === 0) return { project: null, ambiguous: false };
   for (const name of names) {
-    const exact = projects.find((project) => normalizeName(project.title) === name);
-    if (exact) return exact;
+    const exact = projects.filter((project) => normalizeName(project.title) === name);
+    if (exact.length === 1) return { project: exact[0]!, ambiguous: false };
+    if (exact.length > 1) return { project: null, ambiguous: true };
   }
   for (const name of names) {
     if (name.length < 4) continue;
@@ -82,34 +84,15 @@ function matchProject(projects: Project[], names: string[]): Project | null {
       const title = normalizeName(project.title);
       return title.length >= 4 && (title.includes(name) || name.includes(title));
     });
-    if (partial.length === 1) return partial[0];
+    if (partial.length === 1) return { project: partial[0]!, ambiguous: false };
+    if (partial.length > 1) return { project: null, ambiguous: true };
   }
-  return null;
+  return { project: null, ambiguous: false };
 }
-
-type OpenScreenFn = (input: { screenId: string; params?: Record<string, string> }) => void;
 
 export function MulticaBoardPanel(props: PluginWorkspacePanelProps) {
   const { theme, layout, workspaceId, tab } = props;
-  const openScreen =
-    (props as unknown as { openScreen?: OpenScreenFn }).openScreen ?? undefined;
-
   const snapshot = useWorkspace(workspaceId);
-  const api = useApi();
-  // Poll projects and key the query by the Paseo workspace: the daemon may not
-  // have bootstrapped/selected the active Multica workspace yet when the panel
-  // mounts, and a server/workspace switch in Settings must refresh the list.
-  const projectsQuery = useQuery<Project[]>(
-    api,
-    "/api/projects",
-    {
-      query: { limit: 200 },
-      pollMs: 5000,
-      select: (data) => asList<Project>(data, "projects"),
-    },
-    `panel:projects:${workspaceId}`,
-  );
-  const projects = projectsQuery.data ?? [];
   const names = useMemo(() => candidates(snapshot), [snapshot]);
 
   const [choice, setChoice] = useState<ProjectChoice>(() => readChoice(tab.state));
@@ -140,14 +123,6 @@ export function MulticaBoardPanel(props: PluginWorkspacePanelProps) {
     return () => clearTimeout(timer);
   }, [notice]);
 
-  const autoProject = useMemo(() => matchProject(projects, names), [projects, names]);
-  const resolvedProject = useMemo(() => {
-    if (choice === "auto") return autoProject;
-    if (choice === "all") return null;
-    return projects.find((project) => project.id === choice) ?? null;
-  }, [choice, autoProject, projects]);
-  const resolvedProjectId = resolvedProject?.id ?? null;
-
   const chooseProject = useCallback(
     (next: ProjectChoice) => {
       setChoice(next);
@@ -164,51 +139,6 @@ export function MulticaBoardPanel(props: PluginWorkspacePanelProps) {
     return snapshot.projectDisplayName || baseName(snapshot.projectRootPath) || snapshot.name || "";
   }, [snapshot]);
 
-  const workspaceIdRef = useRef(workspaceId);
-  workspaceIdRef.current = workspaceId;
-
-  const createProject = useCallback(async () => {
-    const title = workspaceProjectName.trim();
-    if (!title || creating) return;
-    const originWorkspace = workspaceIdRef.current;
-    setCreating(true);
-    try {
-      const result = await api({
-        method: "POST",
-        path: "/api/projects",
-        body: { title, status: "planned", priority: "none" },
-      });
-      if (!result.ok) {
-        setNotice(result.error ?? t("PaseoPanel.19"));
-        return;
-      }
-      const created =
-        result.data && typeof result.data === "object"
-          ? (result.data as { id?: unknown })
-          : null;
-      const id = typeof created?.id === "string" ? created.id : "";
-      projectsQuery.refresh();
-      if (id && workspaceIdRef.current === originWorkspace) {
-        chooseProject(id);
-      }
-    } catch (cause) {
-      setNotice(cause instanceof Error ? cause.message : String(cause));
-    } finally {
-      if (workspaceIdRef.current === originWorkspace) setCreating(false);
-    }
-  }, [api, chooseProject, creating, projectsQuery, workspaceProjectName]);
-
-  const openOutside = useCallback(
-    (next: PageKey, nextParams: Record<string, string>) => {
-      if (openScreen) {
-        openScreen({ screenId: SCREEN_ID, params: { page: next, ...nextParams } });
-        return;
-      }
-      setNotice(t("PaseoPanel.1"));
-    },
-    [openScreen],
-  );
-
   const navigate = useCallback(
     (next: PageKey, nextParams: Record<string, string> = {}) => {
       if (next === "issue" && nextParams.id) {
@@ -222,17 +152,16 @@ export function MulticaBoardPanel(props: PluginWorkspacePanelProps) {
         if (typeof nextParams.view === "string" && nextParams.view) setView(nextParams.view);
         return;
       }
-      openOutside(next, nextParams);
+      setNotice(t("PaseoPanel.1"));
     },
-    [openOutside],
+    [],
   );
 
   const providerParams: Record<string, string> = useMemo(() => {
     const result: Record<string, string> = { view };
-    if (resolvedProjectId) result.project = resolvedProjectId;
     if (page === "issue" && issueId) result.id = issueId;
     return result;
-  }, [page, issueId, view, resolvedProjectId]);
+  }, [page, issueId, view]);
 
   return (
     <WorkbenchProvider
@@ -244,31 +173,143 @@ export function MulticaBoardPanel(props: PluginWorkspacePanelProps) {
       hostWorkspaceId={workspaceId}
       hostParentAgentId={snapshot?.parentAgent?.id ?? null}
     >
-      <PanelScaffold
+      <PanelData
         theme={theme}
         compact={layout.compact}
+        workspaceId={workspaceId}
+        names={names}
         page={page}
         issueId={issueId}
         notice={notice}
-        projects={projects}
-        projectsLoading={projectsQuery.loading && projects.length === 0}
-        projectsError={projectsQuery.error}
         choice={choice}
-        resolvedProject={resolvedProject}
-        autoProject={autoProject}
         pickerOpen={pickerOpen}
+        creating={creating}
+        workspaceProjectName={workspaceProjectName}
+        onNotice={setNotice}
+        onCreating={setCreating}
         onPickerOpenChange={setPickerOpen}
         onChooseProject={chooseProject}
-        onRefreshProjects={() => projectsQuery.refresh()}
-        workspaceProjectName={workspaceProjectName}
-        creating={creating}
-        onCreateProject={() => void createProject()}
         onCloseIssue={() => {
           setPage("issues");
           setIssueId(null);
         }}
       />
     </WorkbenchProvider>
+  );
+}
+
+function PanelData({
+  theme,
+  compact,
+  workspaceId,
+  names,
+  page,
+  issueId,
+  notice,
+  choice,
+  pickerOpen,
+  creating,
+  workspaceProjectName,
+  onNotice,
+  onCreating,
+  onPickerOpenChange,
+  onChooseProject,
+  onCloseIssue,
+}: {
+  theme: PluginWorkspacePanelProps["theme"];
+  compact: boolean;
+  workspaceId: string;
+  names: string[];
+  page: "issues" | "issue";
+  issueId: string | null;
+  notice: string | null;
+  choice: ProjectChoice;
+  pickerOpen: boolean;
+  creating: boolean;
+  workspaceProjectName: string;
+  onNotice(message: string | null): void;
+  onCreating(creating: boolean): void;
+  onPickerOpenChange(open: boolean): void;
+  onChooseProject(choice: ProjectChoice): void;
+  onCloseIssue(): void;
+}) {
+  const ctx = useWorkbench();
+  const projectsQuery = useQuery<Project[]>(
+    ctx.api,
+    "/api/projects",
+    {
+      query: { limit: 200 },
+      pollMs: 5000,
+      select: (data) => asList<Project>(data, "projects"),
+    },
+    `panel:projects:${workspaceId}:${ctx.server?.id ?? ""}:${ctx.workspaceId}`,
+  );
+  const projects = projectsQuery.data ?? [];
+  const autoMatch = useMemo(() => matchProject(projects, names), [projects, names]);
+  const autoProject = autoMatch.project;
+  const resolvedProject = useMemo(() => {
+    if (choice === "auto") return autoProject;
+    if (choice === "all") return null;
+    return projects.find((project) => project.id === choice) ?? null;
+  }, [choice, autoProject, projects]);
+  const projectsLoading = projectsQuery.loading && projects.length === 0;
+  const unresolvedExplicit = choice !== "auto" && choice !== "all" && !projectsLoading && !projectsQuery.error && !resolvedProject;
+  const ambiguousAuto = choice === "auto" && !projectsLoading && !projectsQuery.error && autoMatch.ambiguous;
+
+  const creatingRef = useRef(creating);
+  creatingRef.current = creating;
+
+  const createProject = useCallback(async () => {
+    const title = workspaceProjectName.trim();
+    if (!title || creatingRef.current) return;
+    onCreating(true);
+    try {
+      const result = await ctx.api({
+        method: "POST",
+        path: "/api/projects",
+        body: { title, status: "planned", priority: "none" },
+      });
+      if (!result.ok) {
+        onNotice(result.error ?? t("PaseoPanel.19"));
+        return;
+      }
+      const created =
+        result.data && typeof result.data === "object"
+          ? (result.data as { id?: unknown })
+          : null;
+      const id = typeof created?.id === "string" ? created.id : "";
+      projectsQuery.refresh();
+      if (id) onChooseProject(id);
+    } catch (cause) {
+      onNotice(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      onCreating(false);
+    }
+  }, [ctx, onChooseProject, onCreating, onNotice, projectsQuery, workspaceProjectName]);
+
+  return (
+    <PanelScaffold
+      theme={theme}
+      compact={compact}
+      page={page}
+      issueId={issueId}
+      notice={notice}
+      projects={projects}
+      projectsLoading={projectsLoading}
+      projectsError={projectsQuery.error}
+      choice={choice}
+      resolvedProject={resolvedProject}
+      autoProject={autoProject}
+      projectBlocked={unresolvedExplicit || ambiguousAuto}
+      pickerOpen={pickerOpen}
+      onPickerOpenChange={onPickerOpenChange}
+      onChooseProject={onChooseProject}
+      onRefreshProjects={() => projectsQuery.refresh()}
+      workspaceProjectName={workspaceProjectName}
+      creating={creating}
+      onCreateProject={() => void createProject()}
+      onCloseIssue={onCloseIssue}
+    />
   );
 }
 
@@ -284,6 +325,7 @@ function PanelScaffold({
   choice,
   resolvedProject,
   autoProject,
+  projectBlocked,
   pickerOpen,
   onPickerOpenChange,
   onChooseProject,
@@ -304,6 +346,7 @@ function PanelScaffold({
   choice: ProjectChoice;
   resolvedProject: Project | null;
   autoProject: Project | null;
+  projectBlocked: boolean;
   pickerOpen: boolean;
   onPickerOpenChange(open: boolean): void;
   onChooseProject(choice: ProjectChoice): void;
@@ -333,7 +376,7 @@ function PanelScaffold({
     );
   }
 
-  if (!ctx.server) {
+  if (!ctx.server || !ctx.server.tokenConfigured) {
     return (
       <View style={{ flex: 1, backgroundColor: ui.c.canvas, padding: compact ? 12 : 16 }}>
         <Empty
@@ -358,7 +401,9 @@ function PanelScaffold({
             ? projectsLoading
               ? t("PaseoPanel.5")
               : allLabel
-            : allLabel;
+            : projectBlocked
+              ? t("PaseoPanel.103")
+              : allLabel;
 
   const projectMissing = choice === "auto" && !projectsLoading && !autoProject;
 
@@ -398,7 +443,7 @@ function PanelScaffold({
   ) : null;
 
   return (
-    <View style={{ flex: 1, backgroundColor: ui.c.canvas }}>
+    <View testID="multica" style={{ flex: 1, backgroundColor: ui.c.canvas }}>
       {noticeBar}
 
       {projectMissing ? (
@@ -444,13 +489,24 @@ function PanelScaffold({
       ) : null}
 
       <View style={{ flex: 1, minHeight: 0 }}>
-        {page === "issue" && issueId && !ctx.issuePopup ? (
+        {projectBlocked ? (
+          <View style={{ flex: 1, padding: 12 }}>
+            <Empty
+              ui={ui}
+              icon="FolderKanban"
+              title={t("PaseoPanel.103")}
+              description={t("PaseoPanel.102")}
+              action={<Btn ui={ui} label={t("PaseoPanel.12")} icon="FolderKanban" onPress={() => onPickerOpenChange(true)} />}
+            />
+          </View>
+        ) : page === "issue" && issueId && !ctx.issuePopup ? (
           <IssueDetailPage key={issueId} issueId={issueId} />
         ) : (
           <IssuesPage
             key={`${ctx.workspaceId}:${resolvedProject?.id ?? "all"}`}
             hideProjectChip
             embedded
+            projectOverride={resolvedProject?.id ?? null}
             projectControl={projectControl}
           />
         )}

@@ -197,19 +197,30 @@ export function usePagedQuery<T = Record<string, unknown>>(
     };
   }, []);
 
+  const itemId = (item: T): string | null => {
+    if (!item || typeof item !== "object") return null;
+    const id = (item as { id?: unknown }).id;
+    if (typeof id === "string") return id;
+    if (typeof id === "number") return String(id);
+    return null;
+  };
+
+  type RunMode = "reset" | "more" | "poll";
+  const runRef = useRef<(mode: RunMode) => Promise<void>>(async () => undefined);
+
   const run = useCallback(
-    async (reset: boolean) => {
+    async (mode: RunMode) => {
       if (!path || !enabled || inFlight.current) return;
       inFlight.current = true;
       const ticket = ++seq.current;
-      if (reset) setLoading(true);
-      else setLoadingMore(true);
+      if (mode === "reset") setLoading(true);
+      else if (mode === "more") setLoadingMore(true);
       try {
         const parsed = JSON.parse(queryKey) as QueryParams;
         const result = await api({
           method: "GET",
           path,
-          query: { ...parsed, limit: pageSize, offset: reset ? 0 : itemsRef.current.length },
+          query: { ...parsed, limit: pageSize, offset: mode === "more" ? itemsRef.current.length : 0 },
           serverId,
           workspaceId,
         });
@@ -221,14 +232,33 @@ export function usePagedQuery<T = Record<string, unknown>>(
               ? (result.data as Record<string, unknown>)
               : {};
           const nextTotal = Number(envelope.total ?? NaN);
-          const merged = reset ? list : [...itemsRef.current, ...list];
+          let merged: T[];
+          if (mode === "more") {
+            merged = [...itemsRef.current, ...list];
+          } else if (mode === "poll") {
+            // Refresh the first page only and keep the already loaded tail;
+            // polling must never drop pages the user scrolled to.
+            const totalKnown = Number.isFinite(nextTotal) && nextTotal <= list.length;
+            if (totalKnown) {
+              merged = list;
+            } else {
+              const headIds = new Set(list.map(itemId).filter((id): id is string => Boolean(id)));
+              const tail = itemsRef.current.slice(pageSize).filter((item) => {
+                const id = itemId(item);
+                return !id || !headIds.has(id);
+              });
+              merged = [...list, ...tail];
+            }
+          } else {
+            merged = list;
+          }
           itemsRef.current = merged;
           setRawItems(merged);
           const serverTotal = Number.isFinite(nextTotal) ? nextTotal : merged.length;
           setTotal(serverTotal);
           setError(null);
           // 计数场景：服务端无 OR 过滤时自动扫完全部页，得到完整客户端过滤计数
-          if (autoExhaust && merged.length < serverTotal) setTimeout(() => void run(false), 0);
+          if (autoExhaust && merged.length < serverTotal) setTimeout(() => void runRef.current("more"), 0);
         } else {
           setError(result.error ?? t("api.1", { a: result.status }));
         }
@@ -236,10 +266,11 @@ export function usePagedQuery<T = Record<string, unknown>>(
         if (mounted.current && ticket === seq.current) setError(cause instanceof Error ? cause.message : String(cause));
       } finally {
         inFlight.current = false;
-        // 视图/查询在请求在途时变化：旧响应已作废，落地后立即补发重置请求，避免残留旧列表
+        // 视图/查询在请求在途时变化：旧响应已作废，落地后立即补发重置请求，避免残留旧列表。
+        // Use the latest run closure so the deferred reset uses the new query/path.
         if (pendingReset.current) {
           pendingReset.current = false;
-          void run(true);
+          void runRef.current("reset");
         } else if (mounted.current && ticket === seq.current) {
           setLoading(false);
           setLoadingMore(false);
@@ -248,6 +279,7 @@ export function usePagedQuery<T = Record<string, unknown>>(
     },
     [api, path, enabled, queryKey, pageSize, serverId, workspaceId, autoExhaust],
   );
+  runRef.current = run;
 
   useEffect(() => {
     seq.current++;
@@ -263,30 +295,30 @@ export function usePagedQuery<T = Record<string, unknown>>(
       pendingReset.current = true;
       setLoading(true);
     } else {
-      void run(true);
+      void run("reset");
     }
      
   }, [run, key, keysKey]);
 
   useEffect(() => {
     if (!pollMs || !path || !enabled) return;
-    const timer = setInterval(() => void run(true), pollMs);
+    const timer = setInterval(() => void runRef.current("poll"), pollMs);
     return () => clearInterval(timer);
-  }, [pollMs, path, enabled, run]);
+  }, [pollMs, path, enabled]);
 
   // 服务端不支持的过滤（如「我的工作」= 我 + 我拥有的智能体）在客户端对已扫描页过滤；
   // hasMore 仍按服务端总量推进，保证瀑布流继续扫描后续页
   const items = filter ? rawItems.filter(filter) : rawItems;
   const hasMore = rawItems.length < total;
   const loadMore = useCallback(() => {
-    if (hasMore) void run(false);
+    if (hasMore) void run("more");
   }, [hasMore, run]);
   const refresh = useCallback(() => {
     if (inFlight.current) {
       pendingReset.current = true;
       setLoading(true);
     } else {
-      void run(true);
+      void run("reset");
     }
   }, [run]);
 

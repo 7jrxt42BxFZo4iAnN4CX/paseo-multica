@@ -93,12 +93,12 @@ function useDocsTree() {
 }
 
 function useActors() {
-  const { api, workspaceId, bump, user } = useWorkbench();
+  const { api, workspaceId, bump, user, paseoMode } = useWorkbench();
   const agents = useQuery<Agent[]>(
     api,
-    "/api/agents",
+    paseoMode ? null : "/api/agents",
     { query: { limit: 100 }, select: (data) => asList<Agent>(data, "agents") },
-    `${workspaceId}:${bump}:doc-agents`,
+    `${workspaceId}:${bump}:doc-agents:${paseoMode ? "off" : "on"}`,
   );
   const members = useQuery<MemberRow[]>(
     api,
@@ -856,7 +856,8 @@ function DocCommentsDrawer({
   };
 
   const send = async () => {
-    const content = text.trim();
+    const raw = text.trim();
+    const content = paseoMode ? displayMentions(raw) : raw;
     if (!content) return;
     setBusy("send");
     setError(null);

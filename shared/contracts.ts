@@ -185,7 +185,11 @@ export const preferencesSaveRpc = defineRpc({
 
 export const issueCommentCountsRpc = defineRpc({
   name: "workbench.issue_comment_counts",
-  input: z.object({ issueIds: z.array(z.string().min(1)).max(200) }),
+  input: z.object({
+    issueIds: z.array(z.string().min(1).max(128).regex(/^[A-Za-z0-9_-]+$/)).max(200),
+    serverId: z.string().optional(),
+    workspaceId: z.string().optional(),
+  }),
   output: z.object({ counts: z.record(z.string(), z.number().int().nonnegative()) }),
 });
 
@@ -221,12 +225,22 @@ export const inboxBadgeRpc = defineRpc({
 
 export const issueInsightsRpc = defineRpc({
   name: "workbench.issue_insights",
-  input: z.object({ issueId: z.string() }),
+  input: z.object({
+    issueId: z.string(),
+    serverId: z.string().optional(),
+    workspaceId: z.string().optional(),
+  }),
   output: z.object({
     runs: z.array(z.record(z.string(), z.unknown())),
     usage: z.record(z.string(), z.unknown()),
     timeline: z.array(z.record(z.string(), z.unknown())),
     comments: z.array(z.record(z.string(), z.unknown())),
+    failed: z.object({
+      runs: z.boolean(),
+      usage: z.boolean(),
+      timeline: z.boolean(),
+      comments: z.boolean(),
+    }),
     error: z.string().nullable(),
   }),
 });

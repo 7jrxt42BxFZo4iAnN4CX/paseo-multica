@@ -255,6 +255,19 @@ export function WorkbenchProvider({
   const servers = connections?.servers ?? [];
   const workspaceId = server?.workspaceId ?? "";
 
+  // Bind every API call made by this surface to the server/workspace it is
+  // actually showing. Without this, a switch elsewhere (polled every 3 s) lets
+  // an old panel read/write the new active workspace through the daemon default.
+  const scopedApi = useCallback<ApiFn>(
+    (input) =>
+      api({
+        ...input,
+        serverId: input.serverId ?? server?.id,
+        workspaceId: input.workspaceId ?? (workspaceId || undefined),
+      }),
+    [api, server?.id, workspaceId],
+  );
+
   const invalidate = useCallback(() => setBump((value) => value + 1), []);
   const contextSig = `${server?.id ?? ""}:${server?.workspaceId ?? ""}`;
   const seenContext = useRef<string>("");
@@ -297,7 +310,7 @@ export function WorkbenchProvider({
   );
 
   const statusQuery = useQuery<IssueStatusEntry[]>(
-    api,
+    scopedApi,
     "/api/issue-statuses",
     { enabled: Boolean(server), select: (data) => asList<IssueStatusEntry>(data, "statuses"), pollMs: 10000 },
     `${server?.id ?? ""}:${server?.workspaceId ?? ""}:${bump}`,
@@ -311,7 +324,7 @@ export function WorkbenchProvider({
     stacked: width > 0 && width < 820,
     navCollapsed,
     toggleNav,
-    api,
+    api: scopedApi,
     toast,
     page,
     params,

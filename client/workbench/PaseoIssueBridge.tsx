@@ -9,14 +9,14 @@ import type { Issue } from "./model";
 
 export function buildIssuePrompt(issue: Issue, note: string): string {
   const parts: string[] = [];
-  parts.push(`Задача Multica ${issue.identifier}: ${issue.title}`);
+  parts.push(`${t("PaseoPanel.105")} ${issue.identifier}: ${issue.title}`);
   const meta: string[] = [];
-  if (issue.status) meta.push(`статус ${issue.status}`);
-  if (issue.priority && issue.priority !== "none") meta.push(`приоритет ${issue.priority}`);
-  if (meta.length) parts.push(`Контекст: ${meta.join(", ")}`);
-  parts.push("", "Описание:", issue.description?.trim() || "(пусто)");
+  if (issue.status) meta.push(`${t("PaseoPanel.113")} ${issue.status}`);
+  if (issue.priority && issue.priority !== "none") meta.push(`${t("PaseoPanel.114")} ${issue.priority}`);
+  if (meta.length) parts.push(`${t("PaseoPanel.107")} ${meta.join(", ")}`);
+  parts.push("", t("PaseoPanel.106"), issue.description?.trim() || "-");
   const trimmed = note.trim();
-  if (trimmed) parts.push("", "Комментарий от пользователя:", trimmed);
+  if (trimmed) parts.push("", t("PaseoPanel.108"), trimmed);
   return parts.join("\n");
 }
 
@@ -45,8 +45,9 @@ export async function loadWorkspaceAgents(paseo: PaseoClient, workspaceId: strin
     });
     for (const entry of result.entries) {
       const agent = entry.agent;
-      const belongs = !agent.workspaceId || agent.workspaceId === workspaceId;
-      if (!belongs || seen.has(agent.id)) continue;
+      // Require an explicit match: an unbound session must never be treated as
+      // belonging to whichever workspace happens to be open.
+      if (agent.workspaceId !== workspaceId || seen.has(agent.id)) continue;
       seen.add(agent.id);
       agents.push({
         id: agent.id,
@@ -79,10 +80,11 @@ async function resolveProviderModelSpec(paseo: PaseoClient, agents: WorkspaceAge
     const entries = ((snapshot as { entries?: Array<{
       provider?: string;
       enabled?: boolean;
+      status?: string;
       models?: Array<{ id?: string; isDefault?: boolean; isSelectable?: boolean }>;
     }> }).entries ?? []);
     for (const entry of entries) {
-      if (!entry.provider || entry.enabled === false) continue;
+      if (!entry.provider || entry.enabled === false || entry.status !== "ready") continue;
       const models = (entry.models ?? []).filter((model) => model.id && model.isSelectable !== false);
       const chosen = models.find((model) => model.isDefault) ?? models[0];
       if (chosen?.id) return providerModelSpec(entry.provider, chosen.id);
@@ -104,8 +106,14 @@ async function sendPromptToMain(opts: {
   if (agents.length === 0) {
     throw new Error(t("PaseoPanel.51"));
   }
-  const main =
-    (opts.parentAgentId ? agents.find((agent) => agent.id === opts.parentAgentId) : undefined) ?? agents[0]!;
+  const main = opts.parentAgentId
+    ? agents.find((agent) => agent.id === opts.parentAgentId)
+    : undefined;
+  if (!main) {
+    // Never guess the main agent: without a verified parent session the task
+    // and comment content could go to an unrelated conversation.
+    throw new Error(t("PaseoPanel.104"));
+  }
   const handle = opts.paseo.agents.ref(main.id);
   await handle.send(opts.prompt, { activeTurnBehavior: "steer" });
   try {
@@ -182,23 +190,23 @@ export async function relayCommentToMain(opts: {
   const text = opts.comment.trim();
   if (!text) return { agentId: "", title: null };
   const parts: string[] = [];
-  parts.push(`Задача Multica ${opts.issue.identifier}: ${opts.issue.title}`);
+  parts.push(`${t("PaseoPanel.105")} ${opts.issue.identifier}: ${opts.issue.title}`);
   const meta: string[] = [];
-  if (opts.issue.status) meta.push(`статус ${opts.issue.status}`);
-  if (opts.issue.priority && opts.issue.priority !== "none") meta.push(`приоритет ${opts.issue.priority}`);
-  if (meta.length) parts.push(`Контекст: ${meta.join(", ")}`);
-  parts.push("", "Описание:", opts.issue.description?.trim() || "(пусто)");
+  if (opts.issue.status) meta.push(`${t("PaseoPanel.113")} ${opts.issue.status}`);
+  if (opts.issue.priority && opts.issue.priority !== "none") meta.push(`${t("PaseoPanel.114")} ${opts.issue.priority}`);
+  if (meta.length) parts.push(`${t("PaseoPanel.107")} ${meta.join(", ")}`);
+  parts.push("", t("PaseoPanel.106"), opts.issue.description?.trim() || "-");
   if (opts.parentComment) {
     parts.push(
       "",
-      "Новый ответ пользователя на комментарий в задаче:",
+      t("PaseoPanel.110"),
       text,
       "",
-      `Отвечает на комментарий ${opts.parentComment.id}:`,
+      t("PaseoPanel.111", { a: opts.parentComment.id }),
       opts.parentComment.content.trim().slice(0, 4000),
     );
   } else {
-    parts.push("", "Новый комментарий пользователя в задаче:", text);
+    parts.push("", t("PaseoPanel.109"), text);
   }
   return sendPromptToMain({
     paseo: opts.paseo,

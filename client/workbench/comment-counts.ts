@@ -1,6 +1,11 @@
 import { useRpc } from "@getpaseo/plugin/client";
 import { useEffect, useRef, useState } from "react";
 import { issueCommentCountsRpc } from "../../shared/contracts";
+import { useWorkbench } from "./context";
+
+export function seenCommentKey(serverId: string | undefined, workspaceId: string | undefined, issueId: string): string {
+  return `${serverId ?? ""}:${workspaceId ?? ""}:${issueId}`;
+}
 
 const SEEN_KEY = "multica.seenComments";
 
@@ -32,17 +37,17 @@ function loadSeen(): Record<string, number> {
   return seenMemory;
 }
 
-/** Last known comment count for an issue when its detail was last opened. */
-export function readSeenCommentCount(issueId: string): number | null {
-  const value = loadSeen()[issueId];
+/** Last known comment count for a scoped issue key when its detail was last opened. */
+export function readSeenCommentCount(key: string): number | null {
+  const value = loadSeen()[key];
   return typeof value === "number" ? value : null;
 }
 
-export function markCommentsSeen(issueId: string, count: number): void {
+export function markCommentsSeen(key: string, count: number): void {
   const seen = loadSeen();
   const next = Math.max(0, Math.floor(count));
-  if (seen[issueId] === next) return;
-  seen[issueId] = next;
+  if (seen[key] === next) return;
+  seen[key] = next;
   try {
     localStore()?.setItem(SEEN_KEY, JSON.stringify(seen));
   } catch {
@@ -61,6 +66,9 @@ export function useCommentCounts(issueIds: string[], version: number | string): 
   const fetchCounts = useRpc(issueCommentCountsRpc);
   const fetchRef = useRef(fetchCounts);
   fetchRef.current = fetchCounts;
+  const ctx = useWorkbench();
+  const serverId = ctx.server?.id;
+  const workspaceId = ctx.workspaceId;
   const key = [...new Set(issueIds)].sort().join(",");
   const [counts, setCounts] = useState<Record<string, number>>({});
 
@@ -78,7 +86,11 @@ export function useCommentCounts(issueIds: string[], version: number | string): 
       const merged: Record<string, number> = {};
       try {
         for (const part of chunk(ids, 200)) {
-          const result = await fetchRef.current({ issueIds: part });
+          const result = await fetchRef.current({
+            issueIds: part,
+            serverId,
+            workspaceId: workspaceId || undefined,
+          });
           Object.assign(merged, result.counts ?? {});
         }
         if (!alive) return;
@@ -100,7 +112,7 @@ export function useCommentCounts(issueIds: string[], version: number | string): 
       alive = false;
       clearInterval(timer);
     };
-  }, [key, version]);
+  }, [key, version, serverId, workspaceId]);
 
   return counts;
 }

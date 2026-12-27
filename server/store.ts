@@ -135,11 +135,17 @@ async function persist(state: StoredState) {
   cached = state;
 }
 
+function cloneState(state: StoredState): StoredState {
+  return { ...state, servers: state.servers.map((server) => ({ ...server })) };
+}
+
 function mutate<T>(fn: (state: StoredState) => T | Promise<T>): Promise<T> {
   const task = writing.then(async () => {
-    const state = await load();
-    const result = await fn(state);
-    await persist(state);
+    const current = await load();
+    // Mutate a copy so a failed write never leaks unsaved state through `cached`.
+    const draft = cloneState(current);
+    const result = await fn(draft);
+    await persist(draft);
     return result;
   });
   writing = task.catch(() => undefined);
@@ -271,13 +277,20 @@ export async function selectWorkspace(serverId: string, workspaceId: string | nu
   });
 }
 
-export async function updateWorkspaceMeta(serverId: string, workspaceId: string, slug: string): Promise<void> {
+export async function updateWorkspaceMeta(
+  serverId: string,
+  workspaceId: string,
+  slug: string,
+  expectedWorkspaceId?: string | null,
+): Promise<void> {
   await mutate((state) => {
     const server = state.servers.find((item) => item.id === serverId);
-    if (server) {
-      server.workspaceId = workspaceId;
-      server.workspaceSlug = slug;
-    }
+    if (!server) return;
+    // Bootstrap probes are background reads: do not overwrite a newer explicit
+    // workspace selection made while the probe was in flight.
+    if (expectedWorkspaceId !== undefined && server.workspaceId !== expectedWorkspaceId) return;
+    server.workspaceId = workspaceId;
+    server.workspaceSlug = slug;
   });
 }
 
