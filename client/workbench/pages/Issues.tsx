@@ -623,6 +623,12 @@ export function IssuesPage({
   );
 }
 
+function cardTime(value?: string | null): string {
+  return relTime(value)
+    .replace(/\s+ago$/i, "")
+    .replace(/^just now$/i, "now");
+}
+
 function IssueCard({
   ui,
   issue,
@@ -711,8 +717,10 @@ function IssueCard({
           <Icon name={priority.icon} size={14} color={priorityColor} />
         ) : null}
         <Text style={ui.s.idText}>{issue.identifier}</Text>
+        <View style={ui.s.grow} />
+        <Text style={ui.s.idText}>{cardTime(issue.updated_at)}</Text>
         {running ? (
-          <View style={[ui.s.row, { gap: 4, marginLeft: "auto" }]}>
+          <View style={[ui.s.row, { gap: 4 }]}>
             <ActivityIndicator size="small" color={ui.c.success} />
             <Text style={{ fontSize: 11, fontWeight: "500", color: ui.c.success }}>{t("AgentDetail.10")}</Text>
           </View>
@@ -729,26 +737,25 @@ function IssueCard({
           </Text>
         </View>
       ) : null}
-      <View style={[ui.s.row, { gap: 6, marginTop: 8 }]}>
-        {assignee ? (
-          <>
-            <Avatar ui={ui} name={assignee.name} url={assignee.url} size={20} />
-            <Text numberOfLines={1} style={[ui.s.tiny, { flex: 1 }]}>
-              {assignee.name}
-            </Text>
-          </>
-        ) : hideUnassigned ? null : (
-          <>
-            <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 1, borderColor: ui.c.border }} />
-            <Text numberOfLines={1} style={[ui.s.tiny, { flex: 1 }]}>
-              {t("IssueDetail.69")}
-            </Text>
-          </>
-        )}
-        <Text style={[ui.s.tiny, !assignee && hideUnassigned ? { marginLeft: "auto" } : null]}>
-          {relTime(issue.updated_at)}
-        </Text>
-      </View>
+      {assignee || !hideUnassigned ? (
+        <View style={[ui.s.row, { gap: 6, marginTop: 8 }]}>
+          {assignee ? (
+            <>
+              <Avatar ui={ui} name={assignee.name} url={assignee.url} size={20} />
+              <Text numberOfLines={1} style={[ui.s.tiny, { flex: 1 }]}>
+                {assignee.name}
+              </Text>
+            </>
+          ) : (
+            <>
+              <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 1, borderColor: ui.c.border }} />
+              <Text numberOfLines={1} style={[ui.s.tiny, { flex: 1 }]}>
+                {t("IssueDetail.69")}
+              </Text>
+            </>
+          )}
+        </View>
+      ) : null}
     </Pressable>
     </View>
   );
