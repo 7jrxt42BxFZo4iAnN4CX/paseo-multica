@@ -52,7 +52,7 @@ import {
 
 const PRIORITIES = ["urgent", "high", "medium", "low", "none"] as const;
 
-export function IssueDetailPage({ issueId }: { issueId: string }) {
+export function IssueDetailPage({ issueId, onClose }: { issueId: string; onClose?: () => void }) {
   const ctx = useWorkbench();
   const {
     theme,
@@ -1087,7 +1087,9 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
           },
         ]}
       >
-        <IconBtn ui={ui} icon="ArrowLeft" label={t("IssueDetail.89")} onPress={() => navigate("issues")} />
+        {onClose ? null : (
+          <IconBtn ui={ui} icon="ArrowLeft" label={t("IssueDetail.89")} onPress={() => navigate("issues")} />
+        )}
         <Text numberOfLines={1} style={{ fontSize: 14, color: ui.c.muted, flexShrink: 1 }}>
           {project?.title ?? t("AgentDetail.3")}
         </Text>
@@ -1101,6 +1103,9 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
           <IconBtn ui={ui} icon="RotateCw" label={t("IssueDetail.92")} onPress={() => void rerun()} />
         ) : null}
         <IconBtn ui={ui} icon="Trash2" label={t("IssueDetail.93")} color={ui.c.danger} onPress={() => setConfirmDelete(true)} />
+        {onClose ? (
+          <IconBtn ui={ui} icon="X" label={t("Execution.32")} onPress={onClose} />
+        ) : null}
       </View>
 
       {compact || stacked ? (

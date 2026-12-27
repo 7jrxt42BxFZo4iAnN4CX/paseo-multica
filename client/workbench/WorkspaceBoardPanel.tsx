@@ -488,7 +488,7 @@ function PanelScaffold({
               }}
             >
               {noticeBar}
-              <IssueDetailPage key={issueId} issueId={issueId} />
+              <IssueDetailPage key={issueId} issueId={issueId} onClose={onCloseIssue} />
             </View>
           </View>
         </RNModal>
