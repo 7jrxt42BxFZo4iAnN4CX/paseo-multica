@@ -172,7 +172,16 @@ export function WorkbenchProvider({
   const reloadConnections = useCallback(async () => {
     try {
       const next = await listRpc({});
-      if (alive.current) setConnections(next);
+      if (alive.current) {
+        setConnections((prev) => {
+          if (!prev) return next;
+          try {
+            return JSON.stringify(prev) === JSON.stringify(next) ? prev : next;
+          } catch {
+            return next;
+          }
+        });
+      }
     } catch (cause) {
       if (alive.current) {
         toast.error(t("context.1", { a: errorMessage(cause) }));
@@ -205,6 +214,13 @@ export function WorkbenchProvider({
       await reloadBootstrap();
     })();
   }, [reloadConnections, reloadBootstrap]);
+
+  // Preferences are stored daemon-side; poll so toggles (or a manual edit + plugin
+  // reload) reach already-mounted panels without reopening them.
+  useEffect(() => {
+    const timer = setInterval(() => void reloadConnections(), 3000);
+    return () => clearInterval(timer);
+  }, [reloadConnections]);
 
   const server = useMemo(() => {
     if (remote?.server) return remote.server;
