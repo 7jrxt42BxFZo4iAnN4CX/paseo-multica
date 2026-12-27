@@ -737,6 +737,15 @@ function IssueCard({
         <Text style={ui.s.idText}>{issue.identifier}</Text>
         <View style={ui.s.grow} />
         <Text style={ui.s.idText}>{cardTime(issue.updated_at)}</Text>
+        {showComments ? (
+          <View style={[ui.s.row, { gap: 3, marginLeft: 4 }]}>
+            <Icon name="MessageSquare" size={11} color={ui.c.muted} />
+            <Text style={ui.s.idText}>{commentCount}</Text>
+            {newComments > 0 ? (
+              <Text style={{ fontSize: 12, color: ui.c.brand, fontWeight: "600" }}>(+{newComments})</Text>
+            ) : null}
+          </View>
+        ) : null}
         {running ? (
           <View style={[ui.s.row, { gap: 4 }]}>
             <ActivityIndicator size="small" color={ui.c.success} />
@@ -755,7 +764,7 @@ function IssueCard({
           </Text>
         </View>
       ) : null}
-      {assignee || !hideUnassigned || showComments ? (
+      {assignee || !hideUnassigned ? (
         <View style={[ui.s.row, { gap: 6, marginTop: 8 }]}>
           {assignee ? (
             <>
@@ -764,24 +773,14 @@ function IssueCard({
                 {assignee.name}
               </Text>
             </>
-          ) : !hideUnassigned ? (
+          ) : (
             <>
               <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 1, borderColor: ui.c.border }} />
               <Text numberOfLines={1} style={[ui.s.tiny, { flex: 1 }]}>
                 {t("IssueDetail.69")}
               </Text>
             </>
-          ) : null}
-          <View style={ui.s.grow} />
-          {showComments ? (
-            <View style={[ui.s.row, { gap: 3 }]}>
-              <Icon name="MessageSquare" size={11} color={ui.c.muted} />
-              <Text style={ui.s.tiny}>{commentCount}</Text>
-              {newComments > 0 ? (
-                <Text style={{ fontSize: 12, color: ui.c.brand, fontWeight: "600" }}>(+{newComments})</Text>
-              ) : null}
-            </View>
-          ) : null}
+          )}
         </View>
       ) : null}
     </Pressable>
