@@ -1,6 +1,6 @@
 import { t } from "../i18n";
 import { Icon, Modal } from "@getpaseo/plugin/client/ui";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Avatar, Btn, Empty, ErrorNote, LoadingRow, LoadMore, nearBottom, useUi, type Ui } from "../bits";
 import { asList, asRecord, num, str, usePagedQuery, useQuery } from "../api";
@@ -58,7 +58,13 @@ const BOARD: { key: string; label: string; icon: string; categories: string[]; s
   },
 ];
 
-export function IssuesPage({ hideProjectChip = false }: { hideProjectChip?: boolean } = {}) {
+export function IssuesPage({
+  hideProjectChip = false,
+  projectControl,
+}: {
+  hideProjectChip?: boolean;
+  projectControl?: ReactNode;
+} = {}) {
   const ctx = useWorkbench();
   const { theme, compact, narrow, stacked, navCollapsed, api, statuses, bump, workspaceId, navigate, params, toast, invalidate, user } = ctx;
   const ui = useUi(theme, compact);
@@ -332,6 +338,7 @@ export function IssuesPage({ hideProjectChip = false }: { hideProjectChip?: bool
         </View>
 
         <Btn ui={ui} label={t("Nav.10")} icon="Plus" onPress={() => openCreate()} />
+        {projectControl}
       </View>
 
       {mode === "list" && paged.loading && list.length === 0 ? (

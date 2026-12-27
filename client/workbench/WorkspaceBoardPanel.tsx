@@ -348,71 +348,37 @@ function PanelScaffold({
 
   const projectMissing = choice === "auto" && !projectsLoading && !autoProject;
 
-  return (
-    <View style={{ flex: 1, backgroundColor: ui.c.canvas }}>
-      <View
-        style={{
+  const projectControl = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Проект Multica: ${label}`}
+      onPress={() => onPickerOpenChange(true)}
+      style={({ pressed }) => [
+        {
           flexDirection: "row",
           alignItems: "center",
-          gap: 6,
-          paddingHorizontal: compact ? 8 : 10,
-          paddingVertical: 6,
-          borderBottomWidth: 1,
-          borderBottomColor: ui.c.line,
-          backgroundColor: ui.c.surface0,
-        }}
-      >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Проект Multica: ${label}`}
-          onPress={() => onPickerOpenChange(true)}
-          style={({ pressed }) => [
-            {
-              flex: 1,
-              minWidth: 0,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 6,
-              paddingHorizontal: 8,
-              height: 28,
-              borderRadius: 8,
-              borderWidth: 1,
-              borderColor: ui.c.border,
-              backgroundColor: ui.c.card,
-            },
-            pressed && ui.s.pressed,
-          ]}
-        >
-          <Icon name="FolderKanban" size={13} color={ui.c.muted} />
-          <Text numberOfLines={1} style={{ flex: 1, color: ui.c.fg, fontSize: 12, fontWeight: "600" }}>
-            {label}
-          </Text>
-          <Icon name="ChevronDown" size={12} color={ui.c.muted} />
-        </Pressable>
-        {hasFullScreen ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Открыть Multica на весь экран"
-            onPress={onOpenFullScreen}
-            style={({ pressed }) => [
-              {
-                width: 28,
-                height: 28,
-                borderRadius: 8,
-                borderWidth: 1,
-                borderColor: ui.c.border,
-                backgroundColor: ui.c.card,
-                alignItems: "center",
-                justifyContent: "center",
-              },
-              pressed && ui.s.pressed,
-            ]}
-          >
-            <Icon name="Maximize2" size={13} color={ui.c.muted} />
-          </Pressable>
-        ) : null}
-      </View>
+          gap: 5,
+          paddingHorizontal: 8,
+          height: 30,
+          maxWidth: compact ? 130 : 180,
+          borderRadius: 8,
+          borderWidth: 1,
+          borderColor: ui.c.border,
+          backgroundColor: ui.c.card,
+        },
+        pressed && ui.s.pressed,
+      ]}
+    >
+      <Icon name="FolderKanban" size={13} color={ui.c.muted} />
+      <Text numberOfLines={1} style={{ color: ui.c.fg, fontSize: 12, fontWeight: "600" }}>
+        {label}
+      </Text>
+      <Icon name="ChevronDown" size={12} color={ui.c.muted} />
+    </Pressable>
+  );
 
+  return (
+    <View style={{ flex: 1, backgroundColor: ui.c.canvas }}>
       {notice ? (
         <View style={{ paddingHorizontal: 10, paddingVertical: 6, backgroundColor: ui.c.fill }}>
           <Text style={{ fontSize: 12, color: ui.c.fg }}>{notice}</Text>
@@ -467,7 +433,11 @@ function PanelScaffold({
         {page === "issue" && issueId ? (
           <IssueDetailPage key={issueId} issueId={issueId} />
         ) : (
-          <IssuesPage key={`${ctx.workspaceId}:${resolvedProject?.id ?? "all"}`} hideProjectChip />
+          <IssuesPage
+            key={`${ctx.workspaceId}:${resolvedProject?.id ?? "all"}`}
+            hideProjectChip
+            projectControl={projectControl}
+          />
         )}
       </View>
 
@@ -506,6 +476,21 @@ function PanelScaffold({
                 onPress={() => onChooseProject(project.id)}
               />
             ))}
+            {hasFullScreen ? (
+              <>
+                <Text style={[ui.s.label, { paddingHorizontal: 8, paddingTop: 10 }]}>Multica</Text>
+                <PickerRow
+                  ui={ui}
+                  active={false}
+                  icon="Maximize2"
+                  label="Открыть Multica на весь экран"
+                  onPress={() => {
+                    onPickerOpenChange(false);
+                    onOpenFullScreen();
+                  }}
+                />
+              </>
+            ) : null}
           </ScrollView>
         </Modal.Content>
       </Modal>
