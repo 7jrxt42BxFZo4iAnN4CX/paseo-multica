@@ -62,6 +62,10 @@ export interface WorkbenchValue {
   locale: string;
   bump: number;
   invalidate: () => void;
+  /** Paseo workspace that hosts this surface (set by workspace panel; undefined in full screen). */
+  hostWorkspaceId?: string;
+  /** Parent (main) agent of the hosting workspace when Paseo exposes it. */
+  hostParentAgentId?: string | null;
 }
 
 const WorkbenchContext = createContext<WorkbenchValue | null>(null);
@@ -98,6 +102,8 @@ export function WorkbenchProvider({
   page,
   params,
   navigate,
+  hostWorkspaceId,
+  hostParentAgentId,
   children,
 }: {
   theme: PluginTheme;
@@ -105,6 +111,8 @@ export function WorkbenchProvider({
   page: PageKey;
   params: Record<string, string>;
   navigate: (page: PageKey, params?: Record<string, string>) => void;
+  hostWorkspaceId?: string;
+  hostParentAgentId?: string | null;
   children: ReactNode;
 }) {
   const api = useApi();
@@ -255,6 +263,8 @@ export function WorkbenchProvider({
     statusesLoading: statusQuery.loading,
     bump,
     invalidate,
+    hostWorkspaceId,
+    hostParentAgentId,
   };
 
   return (

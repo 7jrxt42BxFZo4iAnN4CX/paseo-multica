@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import { Avatar, Btn, Divider, Empty, ErrorNote, Field, IconBtn, LoadingRow, Tag, enterToSend, useUi, type Ui , Select } from "../bits";
 import { MarkdownWithHtml } from "../MarkdownWithHtml";
+import { PaseoIssueActions } from "../PaseoIssueBridge";
 import { useKeyboardInset } from "../../use-keyboard-inset";
 import { asList, asRecord, useQuery } from "../api";
 import { refreshInboxBadge } from "../badge";
@@ -936,6 +937,7 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
         <Text style={{ fontSize: 12, color: ui.c.fg }}>{issue.identifier}</Text>
         {activeAgent ? <RunningChip ui={ui} agent={activeAgent} compact={compact || narrow} /> : null}
         <View style={ui.s.grow} />
+        <PaseoIssueActions ui={ui} issue={issue} />
         <IconBtn ui={ui} icon="Pencil" label={t("IssueDetail.91")} onPress={openEdit} />
         <IconBtn ui={ui} icon="RotateCw" label={t("IssueDetail.92")} onPress={() => void rerun()} />
         <IconBtn ui={ui} icon="Trash2" label={t("IssueDetail.93")} color={ui.c.danger} onPress={() => setConfirmDelete(true)} />

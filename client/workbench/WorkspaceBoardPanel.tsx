@@ -226,6 +226,8 @@ export function MulticaBoardPanel(props: PluginWorkspacePanelProps) {
       page={page}
       params={providerParams}
       navigate={navigate}
+      hostWorkspaceId={workspaceId}
+      hostParentAgentId={snapshot?.parentAgent?.id ?? null}
     >
       <PanelScaffold
         theme={theme}
