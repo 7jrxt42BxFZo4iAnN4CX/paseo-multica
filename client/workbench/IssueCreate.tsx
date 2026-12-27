@@ -416,7 +416,7 @@ export function CreateIssueModal({
     if (mode === "agent" && paseoMode) {
       if (!hostWorkspaceId) {
         setBusy(false);
-        setError("Открывайте панель внутри workspace Paseo, чтобы отправлять задачи агенту");
+        setError(t("PaseoPanel.63"));
         return;
       }
       const rawPrompt = withAttachmentLinks(prompt, readyAttachments).trim();
@@ -428,7 +428,7 @@ export function CreateIssueModal({
       const firstLine = rawPrompt
         .split("\n")
         .map((line) => line.trim())
-        .find(Boolean) ?? "Задача из Paseo";
+        .find(Boolean) ?? t("PaseoPanel.64");
       const issueTitle = firstLine.replace(/^#+\s*/, "").slice(0, 90);
       const defaultStatus = status || statuses.find((entry) => entry.key === "todo")?.key || statuses[0]?.key || "";
       const body: Record<string, unknown> = { title: issueTitle, description: rawPrompt };
@@ -470,14 +470,14 @@ export function CreateIssueModal({
         });
         const who =
           dispatched.kind === "new"
-            ? "новая сессия Paseo"
+            ? t("PaseoPanel.67")
             : dispatched.title
               ? dispatched.title
-              : "главный агент";
-        toast.show(`Задача создана и отправлена в Paseo: ${who}`, { variant: "success" });
+              : t("PaseoPanel.68");
+        toast.show(t("PaseoPanel.65", { a: who }), { variant: "success" });
       } catch (cause) {
         toast.error(
-          `Задача создана, но не отправлена в Paseo: ${cause instanceof Error ? cause.message : String(cause)}`,
+          t("PaseoPanel.66", { a: cause instanceof Error ? cause.message : String(cause) }),
         );
       }
       setJustSent(true);
@@ -604,7 +604,7 @@ export function CreateIssueModal({
       title={
         mode === "agent"
           ? paseoMode
-            ? "Создать и отправить в Paseo"
+            ? t("PaseoPanel.56")
             : t("CreateIssue.agentTitle")
           : t("CreateIssue.manualTitle")
       }
@@ -626,26 +626,23 @@ export function CreateIssueModal({
             <>
               {paseoMode ? (
                 <View style={{ gap: 6 }}>
-                  <Text style={ui.s.label}>Отправить задачу в Paseo</Text>
+                  <Text style={ui.s.label}>{t("PaseoPanel.57")}</Text>
                   <Select
                     ui={ui}
                     value={paseoTarget}
                     onChange={setPaseoTarget}
                     searchable={false}
                     options={[
-                      { value: "main", label: "Главному агенту (текущий чат)", icon: "Send" },
-                      { value: "new", label: "Новая сессия Paseo", icon: "MessageSquarePlus" },
+                      { value: "main", label: t("PaseoPanel.58"), icon: "Send" },
+                      { value: "new", label: t("PaseoPanel.59"), icon: "MessageSquarePlus" },
                       ...paseoAgents.map((agent) => ({
                         value: agent.id,
-                        label: `Сессия: ${agent.title || agent.id.slice(0, 8)}`,
+                        label: t("PaseoPanel.60", { a: agent.title || agent.id.slice(0, 8) }),
                         icon: "Bot",
                       })),
                     ]}
                   />
-                  <Text style={ui.s.tiny}>
-                    Заголовок возьмётся из первой строки текста; задача создастся в Multica и уйдёт выбранному
-                    агенту Paseo.
-                  </Text>
+                  <Text style={ui.s.tiny}>{t("PaseoPanel.61")}</Text>
                 </View>
               ) : (
                 <>
@@ -828,10 +825,10 @@ export function CreateIssueModal({
                   accessibilityLabel={
                     mode === "agent"
                       ? paseoMode
-                        ? "Ручной режим"
+                        ? t("PaseoPanel.62")
                         : t("CreateIssue.switchToManual")
                       : paseoMode
-                        ? "Создать и отправить в Paseo"
+                        ? t("PaseoPanel.56")
                         : t("CreateIssue.switchToAgent")
                   }
                   onPress={mode === "agent" ? switchToManual : switchToAgent}
@@ -841,10 +838,10 @@ export function CreateIssueModal({
                   <Text style={{ fontSize: 12, color: ui.c.muted }}>
                     {mode === "agent"
                       ? paseoMode
-                        ? "Ручной режим"
+                        ? t("PaseoPanel.62")
                         : t("CreateIssue.switchToManual")
                       : paseoMode
-                        ? "Создать и отправить в Paseo"
+                        ? t("PaseoPanel.56")
                         : t("CreateIssue.switchToAgent")}
                   </Text>
                 </Pressable>

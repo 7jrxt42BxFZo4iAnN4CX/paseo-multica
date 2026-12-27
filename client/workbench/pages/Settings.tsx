@@ -100,7 +100,7 @@ export function SettingsPage({ initialTab }: { initialTab?: "connection" | "work
       const next = !connections.hideUnassigned;
       await prefRpc({ hideUnassigned: next });
       await ctx.reloadConnections();
-      toast.show(next ? "«Unassigned» скрыт" : "«Unassigned» показан", { variant: "success" });
+      toast.show(next ? t("PaseoPanel.23") : t("PaseoPanel.24"), { variant: "success" });
     } catch (cause) {
       toast.error(errorMessage(cause));
     } finally {
@@ -115,7 +115,7 @@ export function SettingsPage({ initialTab }: { initialTab?: "connection" | "work
       const next = !connections.hideCardProject;
       await prefRpc({ hideCardProject: next });
       await ctx.reloadConnections();
-      toast.show(next ? "Проект в карточках скрыт" : "Проект в карточках показан", { variant: "success" });
+      toast.show(next ? t("PaseoPanel.27") : t("PaseoPanel.28"), { variant: "success" });
     } catch (cause) {
       toast.error(errorMessage(cause));
     } finally {
@@ -130,7 +130,7 @@ export function SettingsPage({ initialTab }: { initialTab?: "connection" | "work
       const next = !connections.hideNewButton;
       await prefRpc({ hideNewButton: next });
       await ctx.reloadConnections();
-      toast.show(next ? "Кнопки создания скрыты" : "Кнопки создания показаны", { variant: "success" });
+      toast.show(next ? t("PaseoPanel.31") : t("PaseoPanel.32"), { variant: "success" });
     } catch (cause) {
       toast.error(errorMessage(cause));
     } finally {
@@ -145,10 +145,7 @@ export function SettingsPage({ initialTab }: { initialTab?: "connection" | "work
       const next = !connections.paseoMode;
       await prefRpc({ paseoMode: next });
       await ctx.reloadConnections();
-      toast.show(
-        next ? "Агенты — только через Paseo" : "Агенты Multica снова доступны",
-        { variant: "success" },
-      );
+      toast.show(next ? t("PaseoPanel.35") : t("PaseoPanel.36"), { variant: "success" });
     } catch (cause) {
       toast.error(errorMessage(cause));
     } finally {
@@ -339,20 +336,18 @@ export function SettingsPage({ initialTab }: { initialTab?: "connection" | "work
       {tab === "connection" ? (
       <>
       <Card ui={ui} style={{ gap: 10 }}>
-        <Text style={ui.s.h2}>Отображение</Text>
+        <Text style={ui.s.h2}>{t("PaseoPanel.20")}</Text>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Скрывать Unassigned"
+          accessibilityLabel={t("PaseoPanel.21")}
           onPress={() => void toggleHideUnassigned()}
           disabled={hideUnassignedBusy}
           style={({ pressed }) => [ui.s.row, { gap: 10, paddingVertical: 4 }, pressed && ui.s.pressed]}
         >
           <Icon name="UserMinus" size={17} color={connections?.hideUnassigned ? ui.c.accent : ui.c.muted} />
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={[ui.s.body, { fontWeight: "600" }]}>Скрывать «Unassigned»</Text>
-            <Text style={ui.s.tiny}>
-              Не показывать подпись Unassigned у задач без исполнителя, в списких и селекторах.
-            </Text>
+            <Text style={[ui.s.body, { fontWeight: "600" }]}>{t("PaseoPanel.21")}</Text>
+            <Text style={ui.s.tiny}>{t("PaseoPanel.22")}</Text>
           </View>
           <View
             style={{
@@ -370,17 +365,15 @@ export function SettingsPage({ initialTab }: { initialTab?: "connection" | "work
         <Divider ui={ui} />
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Скрывать проект в карточках"
+          accessibilityLabel={t("PaseoPanel.25")}
           onPress={() => void toggleHideCardProject()}
           disabled={hideCardProjectBusy}
           style={({ pressed }) => [ui.s.row, { gap: 10, paddingVertical: 4 }, pressed && ui.s.pressed]}
         >
           <Icon name="FolderKanban" size={17} color={connections?.hideCardProject ? ui.c.accent : ui.c.muted} />
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={[ui.s.body, { fontWeight: "600" }]}>Скрывать проект в карточках</Text>
-            <Text style={ui.s.tiny}>
-              Не показывать название проекта Multica на карточках задач.
-            </Text>
+            <Text style={[ui.s.body, { fontWeight: "600" }]}>{t("PaseoPanel.25")}</Text>
+            <Text style={ui.s.tiny}>{t("PaseoPanel.26")}</Text>
           </View>
           <View
             style={{
@@ -398,17 +391,15 @@ export function SettingsPage({ initialTab }: { initialTab?: "connection" | "work
         <Divider ui={ui} />
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Скрывать кнопку + New"
+          accessibilityLabel={t("PaseoPanel.29")}
           onPress={() => void toggleHideNewButton()}
           disabled={hideNewButtonBusy}
           style={({ pressed }) => [ui.s.row, { gap: 10, paddingVertical: 4 }, pressed && ui.s.pressed]}
         >
           <Icon name="PlusSquare" size={17} color={connections?.hideNewButton ? ui.c.accent : ui.c.muted} />
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={[ui.s.body, { fontWeight: "600" }]}>Скрывать кнопку «+ New»</Text>
-            <Text style={ui.s.tiny}>
-              Убрать общую кнопку создания в тулбаре; «+» в колонках остаётся всегда.
-            </Text>
+            <Text style={[ui.s.body, { fontWeight: "600" }]}>{t("PaseoPanel.29")}</Text>
+            <Text style={ui.s.tiny}>{t("PaseoPanel.30")}</Text>
           </View>
           <View
             style={{
@@ -426,18 +417,15 @@ export function SettingsPage({ initialTab }: { initialTab?: "connection" | "work
         <Divider ui={ui} />
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Работа с агентами через Paseo"
+          accessibilityLabel={t("PaseoPanel.33")}
           onPress={() => void togglePaseoMode()}
           disabled={paseoModeBusy}
           style={({ pressed }) => [ui.s.row, { gap: 10, paddingVertical: 4 }, pressed && ui.s.pressed]}
         >
           <Icon name="Bot" size={17} color={connections?.paseoMode ? ui.c.accent : ui.c.muted} />
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={[ui.s.body, { fontWeight: "600" }]}>Работа с агентами только через Paseo</Text>
-            <Text style={ui.s.tiny}>
-              Выключить агентов/сквады Multica: убрать @agent, rerun, выбор агентов, Team/Chat/Automation;
-              «Create with agent» отправляет задачу в Paseo.
-            </Text>
+            <Text style={[ui.s.body, { fontWeight: "600" }]}>{t("PaseoPanel.33")}</Text>
+            <Text style={ui.s.tiny}>{t("PaseoPanel.34")}</Text>
           </View>
           <View
             style={{

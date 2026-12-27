@@ -305,13 +305,13 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
           });
           if (relayed.agentId) {
             const who = relayed.title ? `: ${relayed.title}` : "";
-            toast.show(parentId ? `Ответ отправлен главному${who}` : `Комментарий отправлен главному${who}`, {
+            toast.show(t(parentId ? "PaseoPanel.53" : "PaseoPanel.54", { a: who }), {
               variant: "success",
             });
           }
         } catch (cause) {
           toast.error(
-            `Комментарий сохранён в Multica, но не отправлен в Paseo: ${cause instanceof Error ? cause.message : String(cause)}`,
+            t("PaseoPanel.55", { a: cause instanceof Error ? cause.message : String(cause) }),
           );
         }
       }

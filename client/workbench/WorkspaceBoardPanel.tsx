@@ -7,6 +7,7 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 import { asList, useApi, useQuery } from "./api";
 import { Empty, ErrorNote, injectChrome, useUi } from "./bits";
 import { WorkbenchProvider, useWorkbench, type PageKey } from "./context";
+import { t } from "./i18n";
 import { IssueDetailPage } from "./pages/IssueDetail";
 import { IssuesPage } from "./pages/Issues";
 import type { Project } from "./model";
@@ -164,7 +165,7 @@ export function MulticaBoardPanel(props: PluginWorkspacePanelProps) {
         body: { title, status: "planned", priority: "none" },
       });
       if (!result.ok) {
-        setNotice(result.error ?? "Не удалось создать проект Multica");
+        setNotice(result.error ?? t("PaseoPanel.19"));
         return;
       }
       const created =
@@ -189,7 +190,7 @@ export function MulticaBoardPanel(props: PluginWorkspacePanelProps) {
         openScreen({ screenId: SCREEN_ID, params: { page: next, ...nextParams } });
         return;
       }
-      setNotice("Откройте этот раздел из полного окна Multica в боковой панели");
+      setNotice(t("PaseoPanel.1"));
     },
     [openScreen],
   );
@@ -313,32 +314,33 @@ function PanelScaffold({
         <Empty
           ui={ui}
           icon="PlugZap"
-          title="Multica не подключена"
-          description={ctx.bootstrapError ?? "Настройте сервер в Multica → Settings → Connections."}
+          title={t("PaseoPanel.2")}
+          description={ctx.bootstrapError ?? t("PaseoPanel.3")}
         />
       </View>
     );
   }
 
+  const allLabel = t("PaseoPanel.4");
   const label =
     choice === "all"
-      ? "Все задачи"
+      ? allLabel
       : resolvedProject
         ? resolvedProject.title
         : choice === "auto" && autoProject
           ? autoProject.title
           : choice === "auto"
             ? projectsLoading
-              ? "Проект…"
-              : "Все задачи"
-            : "Все задачи";
+              ? t("PaseoPanel.5")
+              : allLabel
+            : allLabel;
 
   const projectMissing = choice === "auto" && !projectsLoading && !autoProject;
 
   const projectControl = (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Проект Multica: ${label}`}
+      accessibilityLabel={t("PaseoPanel.6", { a: label })}
       onPress={() => onPickerOpenChange(true)}
       style={({ pressed }) => [
         {
@@ -382,29 +384,27 @@ function PanelScaffold({
           }}
         >
           <Text numberOfLines={2} style={{ fontSize: 11, color: ui.c.muted }}>
-            {workspaceProjectName
-              ? `В Multica нет проекта «${workspaceProjectName}» — показаны все задачи.`
-              : "Проект Paseo не определён — показаны все задачи."}
+            {workspaceProjectName ? t("PaseoPanel.7", { a: workspaceProjectName }) : t("PaseoPanel.8")}
           </Text>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
             {workspaceProjectName ? (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`Создать проект Multica ${workspaceProjectName}`}
+                accessibilityLabel={t("PaseoPanel.9", { a: workspaceProjectName })}
                 disabled={creating}
                 onPress={onCreateProject}
               >
                 <Text style={{ fontSize: 11, color: ui.c.brand, fontWeight: "600" }}>
-                  {creating ? "Создаю…" : `Создать проект «${workspaceProjectName}»`}
+                  {creating ? t("PaseoPanel.11") : t("PaseoPanel.10", { a: workspaceProjectName })}
                 </Text>
               </Pressable>
             ) : null}
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Выбрать проект Multica"
+              accessibilityLabel={t("PaseoPanel.13")}
               onPress={() => onPickerOpenChange(true)}
             >
-              <Text style={{ fontSize: 11, color: ui.c.brand, fontWeight: "600" }}>Выбрать проект</Text>
+              <Text style={{ fontSize: 11, color: ui.c.brand, fontWeight: "600" }}>{t("PaseoPanel.12")}</Text>
             </Pressable>
           </View>
         </View>
@@ -430,7 +430,7 @@ function PanelScaffold({
       </View>
 
       <Modal
-        title="Проект Multica для этой панели"
+        title={t("PaseoPanel.14")}
         icon={<Icon name="FolderKanban" size={16} color={ui.c.muted} />}
         open={pickerOpen}
         onOpenChange={onPickerOpenChange}
@@ -441,18 +441,18 @@ function PanelScaffold({
               ui={ui}
               active={choice === "auto"}
               icon="Sparkles"
-              label={autoProject ? `Авто по имени проекта: ${autoProject.title}` : "Авто по имени проекта Paseo"}
+              label={autoProject ? t("PaseoPanel.15", { a: autoProject.title }) : t("PaseoPanel.16")}
               onPress={() => onChooseProject("auto")}
             />
             <PickerRow
               ui={ui}
               active={choice === "all"}
               icon="Layers"
-              label="Все задачи workspace"
+              label={t("PaseoPanel.17")}
               onPress={() => onChooseProject("all")}
             />
             {projects.length > 0 ? (
-              <Text style={[ui.s.label, { paddingHorizontal: 8, paddingTop: 10 }]}>Проекты Multica</Text>
+              <Text style={[ui.s.label, { paddingHorizontal: 8, paddingTop: 10 }]}>{t("PaseoPanel.18")}</Text>
             ) : null}
             {projects.map((project) => (
               <PickerRow

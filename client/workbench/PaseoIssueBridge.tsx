@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { Btn, Select, type Ui } from "./bits";
 import { useWorkbench } from "./context";
+import { t } from "./i18n";
 import type { Issue } from "./model";
 
 export function buildIssuePrompt(issue: Issue, note: string): string {
@@ -59,7 +60,7 @@ async function sendPromptToMain(opts: {
 }): Promise<{ agentId: string; title: string | null }> {
   const agents = await loadWorkspaceAgents(opts.paseo, opts.workspaceId);
   if (agents.length === 0) {
-    throw new Error("В этом workspace Paseo нет активного агента — создайте новую сессию");
+    throw new Error(t("PaseoPanel.51"));
   }
   const main =
     (opts.parentAgentId ? agents.find((agent) => agent.id === opts.parentAgentId) : undefined) ?? agents[0]!;
@@ -105,7 +106,7 @@ export async function dispatchIssueToPaseo(opts: {
     const firstProvider = agents[0]?.provider;
     const available = firstProvider ? null : await opts.paseo.providers.listAvailable();
     const provider = firstProvider ?? available?.providers?.find((entry) => entry.available)?.provider;
-    if (!provider) throw new Error("В Paseo нет доступного провайдера для новой сессии");
+    if (!provider) throw new Error(t("PaseoPanel.52"));
     const handle = await opts.paseo.workspaces.ref(opts.workspaceId).agents.create({
       config: { provider },
       prompt: opts.prompt,
@@ -219,7 +220,7 @@ export function PaseoIssueActions({ ui, issue }: { ui: Ui; issue: Issue }) {
     const available = firstProvider ? null : await paseo.providers.listAvailable();
     const resolvedProvider = firstProvider ?? available?.providers?.find((entry) => entry.available)?.provider;
     if (!resolvedProvider) {
-      throw new Error("В Paseo нет доступного провайдера для новой сессии");
+      throw new Error(t("PaseoPanel.52"));
     }
     await paseo.workspaces.ref(workspaceId).agents.create({
       config: { provider: resolvedProvider },
@@ -232,7 +233,7 @@ export function PaseoIssueActions({ ui, issue }: { ui: Ui; issue: Issue }) {
   const submit = async (action: "main" | "new" | "existing") => {
     if (busy) return;
     if (action === "existing" && !sessionId) {
-      setError("Выберите сессию Paseo");
+      setError(t("PaseoPanel.47"));
       return;
     }
     setBusy(action);
@@ -254,10 +255,10 @@ export function PaseoIssueActions({ ui, issue }: { ui: Ui; issue: Issue }) {
       setNote("");
       toast.show(
         action === "main"
-          ? "Отправлено главному агенту"
+          ? t("PaseoPanel.48")
           : action === "existing"
-            ? "Отправлено выбранной сессии"
-            : "Создана новая сессия",
+            ? t("PaseoPanel.49")
+            : t("PaseoPanel.50"),
         { variant: "success" },
       );
     } catch (cause) {
@@ -273,7 +274,7 @@ export function PaseoIssueActions({ ui, issue }: { ui: Ui; issue: Issue }) {
     <>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Отправить главному агенту Paseo"
+        accessibilityLabel={t("PaseoPanel.37")}
         onPress={() => setOpen(true)}
         style={({ pressed }) => [ui.s.iconBtn, pressed && ui.s.pressed]}
       >
@@ -281,7 +282,7 @@ export function PaseoIssueActions({ ui, issue }: { ui: Ui; issue: Issue }) {
       </Pressable>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Открыть новую сессию Paseo с задачей"
+        accessibilityLabel={t("PaseoPanel.38")}
         onPress={() => setOpen(true)}
         style={({ pressed }) => [ui.s.iconBtn, pressed && ui.s.pressed]}
       >
@@ -301,23 +302,21 @@ export function PaseoIssueActions({ ui, issue }: { ui: Ui; issue: Issue }) {
             <Text style={ui.s.muted} numberOfLines={2}>
               {issue.title}
             </Text>
-            <Text style={ui.s.label}>Комментарий / уточнение (необязательно)</Text>
+            <Text style={ui.s.label}>{t("PaseoPanel.39")}</Text>
             <TextInput
               value={note}
               onChangeText={setNote}
-              placeholder="Что сделать или на что обратить внимание…"
+              placeholder={t("PaseoPanel.40")}
               placeholderTextColor={ui.c.faint}
               multiline
               style={[ui.s.input, ui.s.inputMulti, { minHeight: 90 }]}
             />
-            <Text style={ui.s.tiny}>
-              Задача и её описание приложатся к сообщению автоматически.
-            </Text>
+            <Text style={ui.s.tiny}>{t("PaseoPanel.41")}</Text>
             {error ? <Text style={{ fontSize: 12, color: ui.c.danger }}>{error}</Text> : null}
             <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
               <Btn
                 ui={ui}
-                label={busy === "main" ? "Отправляю…" : "Главному"}
+                label={busy === "main" ? t("PaseoPanel.42") : t("PaseoPanel.43")}
                 icon="Send"
                 tone="primary"
                 disabled={Boolean(busy)}
@@ -325,7 +324,7 @@ export function PaseoIssueActions({ ui, issue }: { ui: Ui; issue: Issue }) {
               />
               <Btn
                 ui={ui}
-                label={busy === "new" ? "Создаю…" : "Новая сессия"}
+                label={busy === "new" ? t("PaseoPanel.11") : t("PaseoPanel.44")}
                 icon="MessageSquarePlus"
                 disabled={Boolean(busy)}
                 onPress={() => void submit("new")}
@@ -333,7 +332,7 @@ export function PaseoIssueActions({ ui, issue }: { ui: Ui; issue: Issue }) {
             </View>
             {sessions.length > 0 ? (
               <View style={{ gap: 6 }}>
-                <Text style={ui.s.label}>Другая сессия Paseo</Text>
+                <Text style={ui.s.label}>{t("PaseoPanel.45")}</Text>
                 <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Select
@@ -350,7 +349,7 @@ export function PaseoIssueActions({ ui, issue }: { ui: Ui; issue: Issue }) {
                   </View>
                   <Btn
                     ui={ui}
-                    label={busy === "existing" ? "Отправляю…" : "Отправить"}
+                    label={busy === "existing" ? t("PaseoPanel.42") : t("PaseoPanel.46")}
                     disabled={Boolean(busy) || !sessionId}
                     onPress={() => void submit("existing")}
                   />
