@@ -72,6 +72,8 @@ function bucketOfCategory(category: string): string {
   return "started";
 }
 
+const BUCKET_RANK: Record<string, number> = { unstarted: 0, started: 1, done: 2, closed: 3 };
+
 type DropRect = { key: string; x: number; y: number; width: number; height: number };
 type DragState = { issue: Issue; fromColumn: string; x: number; y: number; over: string | null };
 interface DragController {
@@ -234,8 +236,9 @@ export function IssuesPage({
     const steps = workflow?.steps ?? [];
     if (steps.length === 0 || statuses.length === 0) return builtins;
     const byKey = new Map(statuses.map((entry) => [entry.key, entry]));
-    const next: BoardColumnDef[] = [];
+    const statusOrder = new Map(statuses.map((entry, index) => [entry.key, index]));
     const seen = new Set<string>();
+    const next: BoardColumnDef[] = [];
     for (const step of steps) {
       const key = step.status_key;
       if (!key || seen.has(key)) continue;
@@ -254,7 +257,15 @@ export function IssuesPage({
         color: entry.color,
       });
     }
-    return next.length > 0 ? next : builtins;
+    if (next.length === 0) return builtins;
+    // Group columns by category bucket (closed/cancelled statuses last) and
+    // preserve the workspace status order inside each bucket.
+    next.sort((a, b) => {
+      const rank = (BUCKET_RANK[a.bucket] ?? 1) - (BUCKET_RANK[b.bucket] ?? 1);
+      if (rank !== 0) return rank;
+      return (statusOrder.get(a.key) ?? 0) - (statusOrder.get(b.key) ?? 0);
+    });
+    return next;
   }, [statuses, workflowsQuery.data, locale]);
   columnsRef.current = columns;
   const workingAgents = useWorkingAgents(api, listKey);

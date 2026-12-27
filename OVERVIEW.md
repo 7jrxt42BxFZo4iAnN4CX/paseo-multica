@@ -42,8 +42,10 @@ its own key, workspace and internal-route preference.
   fixed-height inbox preview with unread count, online runtimes, agent status, and
   seven-day usage and stability (tokens, tasks, failure reasons, average duration).
 - **Issues** — a workflow-driven kanban with per-column totals and a compact list view:
-  columns follow the steps of the workspace's default workflow (status order, names and
-  colors, including custom statuses; built-in statuses are localized), falling back to the
+  columns follow the steps of the workspace's default workflow grouped by category bucket
+  (closed/cancelled statuses last, workspace status order inside each bucket), with the
+  statuses' names and colors including custom statuses; built-in statuses are localized,
+  falling back to the
   six built-in columns when no workflow is available. Search and project filters.
   The detail view edits status, priority, assignee, project
   and labels through dropdowns, shows parent and child issues together, and carries a
