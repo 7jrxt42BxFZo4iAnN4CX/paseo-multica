@@ -1578,42 +1578,40 @@ function CommentComposer({
   const { density } = useWorkbench();
   const dk = density === "dense" ? 2 : density === "compact" ? 1 : 0;
   return (
-    <View
-      style={{
-        position: "relative",
-        gap: dk === 2 ? 4 : dk === 1 ? 5 : 6,
-        padding: dk === 2 ? 5 : dk === 1 ? 6 : 8,
-        borderRadius: 8,
-        borderWidth: 1,
-        borderColor: ui.c.line,
-        backgroundColor: ui.c.card,
-        boxShadow: ui.c.shadow,
-      }}
-    >
-      <TextInput
-        value={value}
-        onChangeText={onChangeText}
-        placeholder={placeholder}
-        placeholderTextColor={ui.c.faint}
-        multiline
-        {...enterToSend(onSend)}
-        style={{
-          minHeight: dk === 2 ? 18 : dk === 1 ? 20 : 23,
-          ...(value ? {} : { height: dk === 2 ? 18 : dk === 1 ? 20 : 23 }),
-          maxHeight: 140,
-          color: ui.c.fg,
-          fontSize: dk ? 13 : 14,
-          lineHeight: dk ? 18 : 20,
-          paddingHorizontal: dk ? 2 : 4,
-          paddingVertical: dk ? 1 : 2,
-          textAlignVertical: value ? "top" : "center",
-        }}
-      />
-      <View style={[ui.s.row, { gap: 2 }]}>
+    <View style={{ position: "relative" }}>
+      <View
+        style={[
+          ui.s.row,
+          {
+            gap: dk ? 4 : 6,
+            paddingHorizontal: dk === 2 ? 6 : dk === 1 ? 8 : 10,
+            paddingVertical: dk === 2 ? 3 : dk === 1 ? 4 : 5,
+            borderRadius: 8,
+            borderWidth: 1,
+            borderColor: ui.c.line,
+            backgroundColor: ui.c.card,
+            boxShadow: ui.c.shadow,
+          },
+        ]}
+      >
+        <TextInput
+          value={value}
+          onChangeText={onChangeText}
+          placeholder={placeholder}
+          placeholderTextColor={ui.c.faint}
+          {...enterToSend(onSend)}
+          style={{
+            flex: 1,
+            color: ui.c.fg,
+            fontSize: dk ? 13 : 14,
+            lineHeight: dk ? 18 : 20,
+            paddingHorizontal: dk ? 2 : 4,
+            paddingVertical: 0,
+          }}
+        />
         {allowMentions ? (
           <IconBtn ui={ui} icon="AtSign" label={t("IssueDetail.135")} onPress={onMention} color={mentionOpen ? ui.c.brand : ui.c.muted} />
         ) : null}
-        <View style={ui.s.grow} />
         <IconBtn
           ui={ui}
           icon="Send"
