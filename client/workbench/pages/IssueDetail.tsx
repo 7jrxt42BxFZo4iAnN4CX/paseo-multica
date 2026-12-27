@@ -1583,6 +1583,7 @@ function CommentComposer({
         style={[
           ui.s.row,
           {
+            flexWrap: "nowrap",
             gap: dk ? 4 : 6,
             paddingHorizontal: dk === 2 ? 6 : dk === 1 ? 8 : 10,
             paddingVertical: dk === 2 ? 3 : dk === 1 ? 4 : 5,
@@ -1602,6 +1603,7 @@ function CommentComposer({
           {...enterToSend(onSend)}
           style={{
             flex: 1,
+            minWidth: 0,
             color: ui.c.fg,
             fontSize: dk ? 13 : 14,
             lineHeight: dk ? 18 : 20,
