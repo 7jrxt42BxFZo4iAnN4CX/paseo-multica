@@ -44,6 +44,8 @@ export function SettingsPage({ initialTab }: { initialTab?: "connection" | "work
   const [allowInternalBusy, setAllowInternalBusy] = useState(false);
   const [hideUnassignedBusy, setHideUnassignedBusy] = useState(false);
   const [hideCardProjectBusy, setHideCardProjectBusy] = useState(false);
+  const [hideNewButtonBusy, setHideNewButtonBusy] = useState(false);
+  const [paseoModeBusy, setPaseoModeBusy] = useState(false);
 
   const afterChange = async (message?: string) => {
     await ctx.reloadBootstrap();
@@ -118,6 +120,39 @@ export function SettingsPage({ initialTab }: { initialTab?: "connection" | "work
       toast.error(errorMessage(cause));
     } finally {
       setHideCardProjectBusy(false);
+    }
+  };
+
+  const toggleHideNewButton = async () => {
+    if (!connections || hideNewButtonBusy) return;
+    setHideNewButtonBusy(true);
+    try {
+      const next = !connections.hideNewButton;
+      await prefRpc({ hideNewButton: next });
+      await ctx.reloadConnections();
+      toast.show(next ? "Кнопки создания скрыты" : "Кнопки создания показаны", { variant: "success" });
+    } catch (cause) {
+      toast.error(errorMessage(cause));
+    } finally {
+      setHideNewButtonBusy(false);
+    }
+  };
+
+  const togglePaseoMode = async () => {
+    if (!connections || paseoModeBusy) return;
+    setPaseoModeBusy(true);
+    try {
+      const next = !connections.paseoMode;
+      await prefRpc({ paseoMode: next });
+      await ctx.reloadConnections();
+      toast.show(
+        next ? "Агенты — только через Paseo" : "Агенты Multica снова доступны",
+        { variant: "success" },
+      );
+    } catch (cause) {
+      toast.error(errorMessage(cause));
+    } finally {
+      setPaseoModeBusy(false);
     }
   };
 
@@ -358,6 +393,61 @@ export function SettingsPage({ initialTab }: { initialTab?: "connection" | "work
             }}
           >
             <View style={{ width: 19, height: 19, borderRadius: 10, backgroundColor: connections?.hideCardProject ? ui.c.accentFg : ui.c.muted }} />
+          </View>
+        </Pressable>
+        <Divider ui={ui} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Скрывать кнопки создания задачи"
+          onPress={() => void toggleHideNewButton()}
+          disabled={hideNewButtonBusy}
+          style={({ pressed }) => [ui.s.row, { gap: 10, paddingVertical: 4 }, pressed && ui.s.pressed]}
+        >
+          <Icon name="PlusSquare" size={17} color={connections?.hideNewButton ? ui.c.accent : ui.c.muted} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={[ui.s.body, { fontWeight: "600" }]}>Скрывать «+ New» и «+» в колонках</Text>
+            <Text style={ui.s.tiny}>Убрать кнопки создания задачи с доски.</Text>
+          </View>
+          <View
+            style={{
+              width: 40,
+              height: 23,
+              borderRadius: 12,
+              padding: 2,
+              alignItems: connections?.hideNewButton ? "flex-end" : "flex-start",
+              backgroundColor: connections?.hideNewButton ? ui.c.accent : ui.c.surface2,
+            }}
+          >
+            <View style={{ width: 19, height: 19, borderRadius: 10, backgroundColor: connections?.hideNewButton ? ui.c.accentFg : ui.c.muted }} />
+          </View>
+        </Pressable>
+        <Divider ui={ui} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Работа с агентами через Paseo"
+          onPress={() => void togglePaseoMode()}
+          disabled={paseoModeBusy}
+          style={({ pressed }) => [ui.s.row, { gap: 10, paddingVertical: 4 }, pressed && ui.s.pressed]}
+        >
+          <Icon name="Bot" size={17} color={connections?.paseoMode ? ui.c.accent : ui.c.muted} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={[ui.s.body, { fontWeight: "600" }]}>Работа с агентами только через Paseo</Text>
+            <Text style={ui.s.tiny}>
+              Выключить агентов/сквады Multica: убрать @agent, rerun, выбор агентов, Team/Chat/Automation;
+              «Create with agent» отправляет задачу в Paseo.
+            </Text>
+          </View>
+          <View
+            style={{
+              width: 40,
+              height: 23,
+              borderRadius: 12,
+              padding: 2,
+              alignItems: connections?.paseoMode ? "flex-end" : "flex-start",
+              backgroundColor: connections?.paseoMode ? ui.c.accent : ui.c.surface2,
+            }}
+          >
+            <View style={{ width: 19, height: 19, borderRadius: 10, backgroundColor: connections?.paseoMode ? ui.c.accentFg : ui.c.muted }} />
           </View>
         </Pressable>
       </Card>

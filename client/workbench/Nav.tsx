@@ -23,9 +23,11 @@ const RAIL: { key: PageKey; label: string; icon: string }[] = [
   { key: "labels", label: "AgentDetail.5", icon: "Tags" },
 ];
 
+const PASEO_HIDDEN_PAGES: PageKey[] = ["team", "chat", "autopilot", "workflows"];
+
 export function RailNav({ onWorkspacePicker }: { onWorkspacePicker(): void }) {
   const ctx = useWorkbench();
-  const { theme, compact, navCollapsed, toggleNav, page, navigate, server, user, workspaces, workspaceId } = ctx;
+  const { theme, compact, navCollapsed, toggleNav, page, navigate, server, user, workspaces, workspaceId, paseoMode, hideNewButton } = ctx;
   const ui = useUi(theme, compact);
   const [busy, setBusy] = useState(false);
   const active = page === "issue" ? "issues" : page;
@@ -124,7 +126,9 @@ export function RailNav({ onWorkspacePicker }: { onWorkspacePicker(): void }) {
         </Text>
       </Pressable>
 
-      {cell("create", "SquarePen", t("Nav.10"), () => navigate("issues", { create: "1" }), { plain: true })}
+      {hideNewButton
+        ? null
+        : cell("create", "SquarePen", t("Nav.10"), () => navigate("issues", { create: "1" }), { plain: true })}
       {cell("search", "Search", t("Nav.11"), () => navigate("issues", { focus: "search" }), { plain: true })}
 
       <View style={{ height: 1, width: 24, backgroundColor: ui.c.line, marginVertical: 6 }} />
@@ -134,7 +138,7 @@ export function RailNav({ onWorkspacePicker }: { onWorkspacePicker(): void }) {
         contentContainerStyle={{ alignItems: "center", gap: 2 }}
         showsVerticalScrollIndicator={false}
       >
-        {RAIL.map((entry) =>
+        {RAIL.filter((entry) => !paseoMode || !PASEO_HIDDEN_PAGES.includes(entry.key)).map((entry) =>
           cell(entry.key, entry.icon, t(entry.label), () => navigate(entry.key), { selected: active === entry.key }),
         )}
       </ScrollView>

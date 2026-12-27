@@ -66,6 +66,7 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
     invalidate,
     bump,
     hideUnassigned,
+    paseoMode,
     hostWorkspaceId,
     hostParentAgentId,
   } = ctx;
@@ -734,6 +735,7 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
                       chip={target ? replyChip(target) : null}
                       busy={sendingKey === root.id}
                       agents={agents}
+                      allowMentions={!paseoMode}
                       mentionOpen={mentionFor === root.id}
                       onMention={() => setMentionFor((prev) => (prev === root.id ? null : root.id))}
                       onCloseMention={() => setMentionFor(null)}
@@ -809,6 +811,7 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
       placeholder={t("IssueDetail.63")}
       busy={sendingKey === "root"}
       agents={agents}
+      allowMentions={!paseoMode}
       mentionOpen={mentionFor === "root"}
       onMention={() => setMentionFor((prev) => (prev === "root" ? null : "root"))}
       onCloseMention={() => setMentionFor(null)}
@@ -859,7 +862,9 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
             }}
             options={[
               ...(hideUnassigned ? [] : [{ value: "", label: t("IssueDetail.100"), icon: "UserMinus" }]),
-              ...agents.map((agent) => ({ value: `agent:${agent.id}`, label: agent.name, icon: "Bot" })),
+              ...(paseoMode
+                ? []
+                : agents.map((agent) => ({ value: `agent:${agent.id}`, label: agent.name, icon: "Bot" }))),
               ...members.map((member) => ({ value: `member:${member.id}`, label: member.name, icon: "User" })),
             ]}
           />
@@ -875,7 +880,11 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
             options={[{ value: "", label: t("IssueDetail.71"), icon: "FolderKanban" }, ...(projectsQuery.data ?? []).map((p) => ({ value: p.id, label: p.title, icon: "FolderKanban" }))]}
           />
         </View>
-        <PropRow ui={ui} label={t("Nav.7")} onPress={() => navigate("workflows")}>
+        <PropRow
+          ui={ui}
+          label={t("Nav.7")}
+          onPress={paseoMode ? undefined : () => navigate("workflows")}
+        >
           <Icon name="Workflow" size={13} color={ui.c.muted} />
           <Text numberOfLines={1} style={{ flex: 1, fontSize: 13, color: ui.c.fg }}>
             {issue.stage || t("IssueDetail.73")}
@@ -930,21 +939,25 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
         </View>
       </PanelSection>
 
-      <PanelSection ui={ui} title={t("IssueDetail.83", { a: runs.length })}>
-        <ExecutionLogSection
-          ui={ui}
-          runs={runs}
-          usage={insights.usage}
-          agents={agents}
-          onOpenRuns={() => setRunsOpen(true)}
-          onOpenRun={setRunLogId}
-        />
-      </PanelSection>
+      {!paseoMode ? (
+        <PanelSection ui={ui} title={t("IssueDetail.83", { a: runs.length })}>
+          <ExecutionLogSection
+            ui={ui}
+            runs={runs}
+            usage={insights.usage}
+            agents={agents}
+            onOpenRuns={() => setRunsOpen(true)}
+            onOpenRun={setRunLogId}
+          />
+        </PanelSection>
+      ) : null}
 
       <PanelSection ui={ui} title={t("IssueDetail.84")} defaultOpen={false}>
         <View style={{ gap: 6, paddingHorizontal: 7 }}>
           <Btn ui={ui} label={t("IssueDetail.85")} icon="CheckCheck" onPress={() => void quick("read", t("Inbox.28"))} />
-          <Btn ui={ui} label={t("IssueDetail.87")} icon="RotateCw" busy={busy} onPress={() => void rerun()} />
+          {!paseoMode ? (
+            <Btn ui={ui} label={t("IssueDetail.87")} icon="RotateCw" busy={busy} onPress={() => void rerun()} />
+          ) : null}
           <Btn ui={ui} label={t("IssueDetail.88")} icon="Plug" onPress={() => navigate("settings", { tab: "api" })} />
         </View>
       </PanelSection>
@@ -979,7 +992,9 @@ export function IssueDetailPage({ issueId }: { issueId: string }) {
         <View style={ui.s.grow} />
         <PaseoIssueActions ui={ui} issue={issue} />
         <IconBtn ui={ui} icon="Pencil" label={t("IssueDetail.91")} onPress={openEdit} />
-        <IconBtn ui={ui} icon="RotateCw" label={t("IssueDetail.92")} onPress={() => void rerun()} />
+        {!paseoMode ? (
+          <IconBtn ui={ui} icon="RotateCw" label={t("IssueDetail.92")} onPress={() => void rerun()} />
+        ) : null}
         <IconBtn ui={ui} icon="Trash2" label={t("IssueDetail.93")} color={ui.c.danger} onPress={() => setConfirmDelete(true)} />
       </View>
 
@@ -1299,6 +1314,7 @@ function ReplyBand({
   chip,
   busy,
   agents,
+  allowMentions = true,
   mentionOpen,
   onMention,
   onCloseMention,
@@ -1311,6 +1327,7 @@ function ReplyBand({
   chip?: React.ReactNode;
   busy?: boolean;
   agents: Agent[];
+  allowMentions?: boolean;
   mentionOpen: boolean;
   onMention(): void;
   onCloseMention(): void;
@@ -1344,14 +1361,16 @@ function ReplyBand({
             paddingVertical: 2,
           }}
         />
-        <IconBtn
-          ui={ui}
-          icon="AtSign"
-          label={t("IssueDetail.135")}
-          size={15}
-          color={mentionOpen ? ui.c.brand : ui.c.muted}
-          onPress={onMention}
-        />
+        {allowMentions ? (
+          <IconBtn
+            ui={ui}
+            icon="AtSign"
+            label={t("IssueDetail.135")}
+            size={15}
+            color={mentionOpen ? ui.c.brand : ui.c.muted}
+            onPress={onMention}
+          />
+        ) : null}
         <IconBtn
           ui={ui}
           icon="Send"
@@ -1362,7 +1381,7 @@ function ReplyBand({
           onPress={onSend}
         />
       </View>
-      {mentionOpen ? (
+      {allowMentions && mentionOpen ? (
         <MentionPopover ui={ui} agents={agents} onPickAgent={onPickAgent} onClose={onCloseMention} />
       ) : null}
     </View>
@@ -1376,6 +1395,7 @@ function CommentComposer({
   placeholder,
   busy,
   agents,
+  allowMentions = true,
   mentionOpen,
   onMention,
   onCloseMention,
@@ -1388,6 +1408,7 @@ function CommentComposer({
   placeholder: string;
   busy?: boolean;
   agents: Agent[];
+  allowMentions?: boolean;
   mentionOpen: boolean;
   onMention(): void;
   onCloseMention(): void;
@@ -1425,7 +1446,9 @@ function CommentComposer({
         }}
       />
       <View style={[ui.s.row, { gap: 2 }]}>
-        <IconBtn ui={ui} icon="AtSign" label={t("IssueDetail.135")} onPress={onMention} color={mentionOpen ? ui.c.brand : ui.c.muted} />
+        {allowMentions ? (
+          <IconBtn ui={ui} icon="AtSign" label={t("IssueDetail.135")} onPress={onMention} color={mentionOpen ? ui.c.brand : ui.c.muted} />
+        ) : null}
         <View style={ui.s.grow} />
         <IconBtn
           ui={ui}
@@ -1436,7 +1459,7 @@ function CommentComposer({
           onPress={onSend}
         />
       </View>
-      {mentionOpen ? (
+      {allowMentions && mentionOpen ? (
         <MentionPopover ui={ui} agents={agents} onPickAgent={onPickAgent} onClose={onCloseMention} />
       ) : null}
     </View>

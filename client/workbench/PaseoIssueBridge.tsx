@@ -1,12 +1,12 @@
 import { usePaseo } from "@getpaseo/plugin/client";
 import { Icon, Modal } from "@getpaseo/plugin/client/ui";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
-import { Btn, type Ui } from "./bits";
+import { Btn, Select, type Ui } from "./bits";
 import { useWorkbench } from "./context";
 import type { Issue } from "./model";
 
-function buildIssuePrompt(issue: Issue, note: string): string {
+export function buildIssuePrompt(issue: Issue, note: string): string {
   const parts: string[] = [];
   parts.push(`Задача Multica ${issue.identifier}: ${issue.title}`);
   const meta: string[] = [];
@@ -23,16 +23,16 @@ function buildIssuePrompt(issue: Issue, note: string): string {
   return parts.join("\n");
 }
 
-type WorkspaceAgent = {
+export type WorkspaceAgent = {
   id: string;
   provider: string;
   title: string | null;
   createdAt: string;
 };
 
-type PaseoClient = ReturnType<typeof usePaseo>;
+export type PaseoClient = ReturnType<typeof usePaseo>;
 
-async function loadWorkspaceAgents(paseo: PaseoClient, workspaceId: string): Promise<WorkspaceAgent[]> {
+export async function loadWorkspaceAgents(paseo: PaseoClient, workspaceId: string): Promise<WorkspaceAgent[]> {
   const result = await paseo.agents.list({
     filter: { includeArchived: false, includeBackground: false },
     scope: "active",
@@ -73,6 +73,60 @@ async function sendPromptToMain(opts: {
     // metadata is best-effort; the prompt already carries the full issue
   }
   return { agentId: main.id, title: main.title };
+}
+
+export type PaseoDispatchTarget = "main" | "new" | (string & {});
+
+/**
+ * Dispatch an issue prompt to Paseo: the main agent, a brand-new session in the same
+ * workspace, or an existing agent/session id.
+ */
+export async function dispatchIssueToPaseo(opts: {
+  paseo: PaseoClient;
+  workspaceId: string;
+  parentAgentId?: string | null;
+  issue: Issue;
+  prompt: string;
+  target: PaseoDispatchTarget;
+  title?: string;
+}): Promise<{ kind: "main" | "new" | "agent"; agentId: string; title: string | null }> {
+  if (opts.target === "main") {
+    const result = await sendPromptToMain({
+      paseo: opts.paseo,
+      workspaceId: opts.workspaceId,
+      parentAgentId: opts.parentAgentId,
+      issue: opts.issue,
+      prompt: opts.prompt,
+    });
+    return { kind: "main", agentId: result.agentId, title: result.title };
+  }
+  if (opts.target === "new") {
+    const agents = await loadWorkspaceAgents(opts.paseo, opts.workspaceId);
+    const firstProvider = agents[0]?.provider;
+    const available = firstProvider ? null : await opts.paseo.providers.listAvailable();
+    const provider = firstProvider ?? available?.providers?.find((entry) => entry.available)?.provider;
+    if (!provider) throw new Error("В Paseo нет доступного провайдера для новой сессии");
+    const handle = await opts.paseo.workspaces.ref(opts.workspaceId).agents.create({
+      config: { provider },
+      prompt: opts.prompt,
+      title: opts.title ?? `${opts.issue.identifier} · ${opts.issue.title}`.slice(0, 120),
+      metadata: { "multica.issue": opts.issue.identifier },
+    });
+    return { kind: "new", agentId: handle.id, title: opts.title ?? opts.issue.title };
+  }
+  const agentId = opts.target;
+  const handle = opts.paseo.agents.ref(agentId);
+  await handle.send(opts.prompt, { activeTurnBehavior: "steer" });
+  try {
+    if (typeof handle.setMetadata === "function") {
+      await handle.setMetadata({ "multica.issue": opts.issue.identifier });
+    }
+  } catch {
+    // metadata is best-effort
+  }
+  const agents = await loadWorkspaceAgents(opts.paseo, opts.workspaceId);
+  const found = agents.find((agent) => agent.id === agentId);
+  return { kind: "agent", agentId, title: found?.title ?? null };
 }
 
 /** Forward a comment/reply posted in Multica to the main Paseo agent of the workspace. */
@@ -127,11 +181,33 @@ export function PaseoIssueActions({ ui, issue }: { ui: Ui; issue: Issue }) {
   const paseo = usePaseo();
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
-  const [busy, setBusy] = useState<"main" | "new" | null>(null);
+  const [busy, setBusy] = useState<"main" | "new" | "existing" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [sessions, setSessions] = useState<WorkspaceAgent[]>([]);
+  const [sessionId, setSessionId] = useState("");
+
+  const workspaceId = hostWorkspaceId ?? "";
+
+  useEffect(() => {
+    if (!open || !workspaceId) return;
+    let alive = true;
+    void loadWorkspaceAgents(paseo, workspaceId)
+      .then((agents) => {
+        if (!alive) return;
+        setSessions(agents);
+        setSessionId((current) =>
+          agents.some((agent) => agent.id === current) ? current : (agents[0]?.id ?? ""),
+        );
+      })
+      .catch(() => {
+        if (alive) setSessions([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [open, paseo, workspaceId]);
 
   if (!hostWorkspaceId) return null;
-  const workspaceId = hostWorkspaceId;
 
   const sendToMain = async (prompt: string) => {
     await sendPromptToMain({ paseo, workspaceId, parentAgentId: hostParentAgentId, issue, prompt });
@@ -153,19 +229,37 @@ export function PaseoIssueActions({ ui, issue }: { ui: Ui; issue: Issue }) {
     });
   };
 
-  const submit = async (action: "main" | "new") => {
+  const submit = async (action: "main" | "new" | "existing") => {
     if (busy) return;
+    if (action === "existing" && !sessionId) {
+      setError("Выберите сессию Paseo");
+      return;
+    }
     setBusy(action);
     setError(null);
     const prompt = buildIssuePrompt(issue, note);
     try {
-      if (action === "main") await sendToMain(prompt);
+      if (action === "existing") {
+        await dispatchIssueToPaseo({
+          paseo,
+          workspaceId,
+          parentAgentId: hostParentAgentId,
+          issue,
+          prompt,
+          target: sessionId,
+        });
+      } else if (action === "main") await sendToMain(prompt);
       else await openNewSession(prompt);
       setOpen(false);
       setNote("");
-      toast.show(action === "main" ? "Отправлено главному агенту" : "Создана новая сессия", {
-        variant: "success",
-      });
+      toast.show(
+        action === "main"
+          ? "Отправлено главному агенту"
+          : action === "existing"
+            ? "Отправлено выбранной сессии"
+            : "Создана новая сессия",
+        { variant: "success" },
+      );
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : String(cause);
       setError(message);
@@ -237,6 +331,32 @@ export function PaseoIssueActions({ ui, issue }: { ui: Ui; issue: Issue }) {
                 onPress={() => void submit("new")}
               />
             </View>
+            {sessions.length > 0 ? (
+              <View style={{ gap: 6 }}>
+                <Text style={ui.s.label}>Другая сессия Paseo</Text>
+                <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Select
+                      ui={ui}
+                      value={sessionId}
+                      onChange={setSessionId}
+                      searchable={false}
+                      options={sessions.map((agent) => ({
+                        value: agent.id,
+                        label: agent.title || `${agent.provider} · ${agent.id.slice(0, 8)}`,
+                        icon: "Bot",
+                      }))}
+                    />
+                  </View>
+                  <Btn
+                    ui={ui}
+                    label={busy === "existing" ? "Отправляю…" : "Отправить"}
+                    disabled={Boolean(busy) || !sessionId}
+                    onPress={() => void submit("existing")}
+                  />
+                </View>
+              </View>
+            ) : null}
           </View>
         </Modal.Content>
       </Modal>

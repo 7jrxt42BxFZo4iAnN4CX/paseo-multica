@@ -1,6 +1,6 @@
 import { t, errorMessage } from "./i18n";
 import { Icon, Modal, TextInput as HostTextInput } from "@getpaseo/plugin/client/ui";
-import { useRpc } from "@getpaseo/plugin/client";
+import { usePaseo, useRpc } from "@getpaseo/plugin/client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { Avatar, Btn, ErrorNote, Field, Select, useUi, type Ui } from "./bits";
@@ -9,6 +9,13 @@ import { useWorkbench } from "./context";
 import { statusLabel, type Agent, type Issue, type Project, type Squad } from "./model";
 import { attachmentUploadRpc, type RemoteAttachment } from "../../shared/contracts";
 import { isFilePickerSupported, pickFilesForUpload, type PickedFile } from "../web";
+import {
+  buildIssuePrompt,
+  dispatchIssueToPaseo,
+  loadWorkspaceAgents,
+  type PaseoDispatchTarget,
+  type WorkspaceAgent,
+} from "./PaseoIssueBridge";
 
 const KEEP_OPEN_KEY = "multica.create.keepOpen";
 const ACTOR_KEY_PREFIX = "multica.create.actor.";
@@ -136,8 +143,26 @@ export function CreateIssueModal({
   onClose(): void;
   onCreated(issue: Issue | null): void;
 }) {
-  const { theme, compact, api, statuses, workspaceId, user, bump, invalidate, toast, hideUnassigned } = useWorkbench();
+  const {
+    theme,
+    compact,
+    api,
+    statuses,
+    workspaceId,
+    user,
+    bump,
+    invalidate,
+    toast,
+    hideUnassigned,
+    paseoMode,
+    hostWorkspaceId,
+    hostParentAgentId,
+  } = useWorkbench();
+  const paseo = usePaseo();
   const ui = useUi(theme, compact);
+  const paseoAvailable = paseoMode && Boolean(hostWorkspaceId);
+  const [paseoAgents, setPaseoAgents] = useState<WorkspaceAgent[]>([]);
+  const [paseoTarget, setPaseoTarget] = useState<string>("main");
   const uploadRpc = useRpc(attachmentUploadRpc);
   const attachmentsSupported = isFilePickerSupported();
   const listKey = `${workspaceId}:${bump}`;
@@ -275,8 +300,8 @@ export function CreateIssueModal({
   ).map((entry) => ({ value: entry.key, label: statusLabel(entry), color: entry.color }));
   const assigneeOptions = [
     ...(hideUnassigned ? [] : [{ value: "", label: t("IssueDetail.69"), icon: "UserMinus" }]),
-    ...eligibleAgents.map((agent) => ({ value: `agent:${agent.id}`, label: agent.name, icon: "Bot" })),
-    ...eligibleSquads.map((squad) => ({ value: `squad:${squad.id}`, label: squad.name, icon: "Users" })),
+    ...(paseoMode ? [] : eligibleAgents.map((agent) => ({ value: `agent:${agent.id}`, label: agent.name, icon: "Bot" }))),
+    ...(paseoMode ? [] : eligibleSquads.map((squad) => ({ value: `squad:${squad.id}`, label: squad.name, icon: "Users" }))),
     ...(membersQ.data ?? []).map((member) => {
       const person = asRecord(member.user);
       const id = str(person.id ?? member.user_id ?? member.id);
@@ -284,6 +309,25 @@ export function CreateIssueModal({
       return { value: id ? `member:${id}` : "", label: name || t("Execution.11"), icon: "User" };
     }).filter((option) => option.value),
   ];
+
+  useEffect(() => {
+    if (!open || !paseoMode || !hostWorkspaceId) return;
+    let alive = true;
+    void loadWorkspaceAgents(paseo, hostWorkspaceId)
+      .then((agents) => {
+        if (alive) setPaseoAgents(agents);
+      })
+      .catch(() => {
+        if (alive) setPaseoAgents([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [open, paseoMode, hostWorkspaceId, paseo]);
+
+  useEffect(() => {
+    if (open && paseoMode && !hostWorkspaceId) setMode("manual");
+  }, [open, paseoMode, hostWorkspaceId]);
 
   const switchToManual = () => {
     setMode("manual");
@@ -369,6 +413,85 @@ export function CreateIssueModal({
     }
     setError(null);
     setBusy(true);
+    if (mode === "agent" && paseoMode) {
+      if (!hostWorkspaceId) {
+        setBusy(false);
+        setError("Открывайте панель внутри workspace Paseo, чтобы отправлять задачи агенту");
+        return;
+      }
+      const rawPrompt = withAttachmentLinks(prompt, readyAttachments).trim();
+      if (!rawPrompt) {
+        setBusy(false);
+        setError(t("CreateIssue.promptRequired"));
+        return;
+      }
+      const firstLine = rawPrompt
+        .split("\n")
+        .map((line) => line.trim())
+        .find(Boolean) ?? "Задача из Paseo";
+      const issueTitle = firstLine.replace(/^#+\s*/, "").slice(0, 90);
+      const defaultStatus = status || statuses.find((entry) => entry.key === "todo")?.key || statuses[0]?.key || "";
+      const body: Record<string, unknown> = { title: issueTitle, description: rawPrompt };
+      if (priority !== "none") body.priority = priority;
+      if (project) body.project_id = project;
+      if (due) body.due_date = due;
+      if (defaultStatus) body.status = defaultStatus;
+      if (readyAttachments.length > 0) {
+        body.attachment_ids = readyAttachments.map((item) => (item.remote as RemoteAttachment).id);
+      }
+      const result = await api({ method: "POST", path: "/api/issues", body });
+      setBusy(false);
+      if (!result.ok) {
+        setError(result.error ?? t("CreateIssue.errorUnknown"));
+        return;
+      }
+      const created =
+        result.data && typeof result.data === "object" ? (result.data as Issue) : null;
+      invalidate();
+      const issueRef = (created && created.id
+        ? created
+        : {
+            identifier: issueTitle,
+            title: issueTitle,
+            description: rawPrompt,
+            status: defaultStatus || "todo",
+            priority,
+          }) as Issue;
+      const promptForPaseo = buildIssuePrompt(issueRef, "");
+      try {
+        const dispatched = await dispatchIssueToPaseo({
+          paseo,
+          workspaceId: hostWorkspaceId,
+          parentAgentId: hostParentAgentId,
+          issue: issueRef,
+          prompt: promptForPaseo,
+          target: paseoTarget as PaseoDispatchTarget,
+          title: `${issueRef.identifier ?? issueTitle} · ${issueTitle}`.slice(0, 120),
+        });
+        const who =
+          dispatched.kind === "new"
+            ? "новая сессия Paseo"
+            : dispatched.title
+              ? dispatched.title
+              : "главный агент";
+        toast.show(`Задача создана и отправлена в Paseo: ${who}`, { variant: "success" });
+      } catch (cause) {
+        toast.error(
+          `Задача создана, но не отправлена в Paseo: ${cause instanceof Error ? cause.message : String(cause)}`,
+        );
+      }
+      setJustSent(true);
+      setTimeout(() => setJustSent(false), 1500);
+      if (keepOpen) {
+        setPrompt("");
+        setAttachments([]);
+        setSentCount((value) => value + 1);
+        setPromptKey((value) => value + 1);
+      } else {
+        onCreated(created);
+      }
+      return;
+    }
     if (mode === "agent") {
       if (!actor) {
         setBusy(false);
@@ -463,7 +586,11 @@ export function CreateIssueModal({
     !busy &&
     !uploading &&
     !failedAttachment &&
-    (mode === "agent" ? Boolean(actor && prompt.trim()) : Boolean(title.trim()));
+    (mode === "agent"
+      ? paseoMode
+        ? paseoAvailable && Boolean(prompt.trim())
+        : Boolean(actor && prompt.trim())
+      : Boolean(title.trim()));
   const submitLabel = busy
     ? t("CreateIssue.sending")
     : uploading
@@ -474,8 +601,20 @@ export function CreateIssueModal({
 
   return (
     <Modal
-      title={mode === "agent" ? t("CreateIssue.agentTitle") : t("CreateIssue.manualTitle")}
-      icon={<Icon name={mode === "agent" ? "Sparkles" : "Plus"} size={16} color={ui.c.muted} />}
+      title={
+        mode === "agent"
+          ? paseoMode
+            ? "Создать и отправить в Paseo"
+            : t("CreateIssue.agentTitle")
+          : t("CreateIssue.manualTitle")
+      }
+      icon={
+        <Icon
+          name={mode === "agent" ? (paseoMode ? "Send" : "Sparkles") : "Plus"}
+          size={16}
+          color={ui.c.muted}
+        />
+      }
       open={open}
       onOpenChange={(next) => {
         if (!next) onClose();
@@ -485,30 +624,57 @@ export function CreateIssueModal({
         <View style={{ gap: 12 }}>
           {mode === "agent" ? (
             <>
-              <CreatorPicker
-                ui={ui}
-                actor={actor}
-                agents={eligibleAgents}
-                squads={eligibleSquads}
-                loading={agentsQ.loading || squadsQ.loading}
-                onPick={(next) => {
-                  setActor(next);
-                  setError(null);
-                }}
-              />
-              {agentsQ.error || squadsQ.error ? (
-                <ErrorNote
-                  ui={ui}
-                  message={agentsQ.error ?? squadsQ.error ?? ""}
-                  onRetry={() => {
-                    agentsQ.refresh();
-                    squadsQ.refresh();
-                  }}
-                />
-              ) : null}
-              {!agentsQ.loading && !squadsQ.loading && !actor ? (
-                <Text style={[ui.s.muted, { color: ui.c.warning }]}>{t("CreateIssue.noCreators")}</Text>
-              ) : null}
+              {paseoMode ? (
+                <View style={{ gap: 6 }}>
+                  <Text style={ui.s.label}>Отправить задачу в Paseo</Text>
+                  <Select
+                    ui={ui}
+                    value={paseoTarget}
+                    onChange={setPaseoTarget}
+                    searchable={false}
+                    options={[
+                      { value: "main", label: "Главному агенту (текущий чат)", icon: "Send" },
+                      { value: "new", label: "Новая сессия Paseo", icon: "MessageSquarePlus" },
+                      ...paseoAgents.map((agent) => ({
+                        value: agent.id,
+                        label: `Сессия: ${agent.title || agent.id.slice(0, 8)}`,
+                        icon: "Bot",
+                      })),
+                    ]}
+                  />
+                  <Text style={ui.s.tiny}>
+                    Заголовок возьмётся из первой строки текста; задача создастся в Multica и уйдёт выбранному
+                    агенту Paseo.
+                  </Text>
+                </View>
+              ) : (
+                <>
+                  <CreatorPicker
+                    ui={ui}
+                    actor={actor}
+                    agents={eligibleAgents}
+                    squads={eligibleSquads}
+                    loading={agentsQ.loading || squadsQ.loading}
+                    onPick={(next) => {
+                      setActor(next);
+                      setError(null);
+                    }}
+                  />
+                  {agentsQ.error || squadsQ.error ? (
+                    <ErrorNote
+                      ui={ui}
+                      message={agentsQ.error ?? squadsQ.error ?? ""}
+                      onRetry={() => {
+                        agentsQ.refresh();
+                        squadsQ.refresh();
+                      }}
+                    />
+                  ) : null}
+                  {!agentsQ.loading && !squadsQ.loading && !actor ? (
+                    <Text style={[ui.s.muted, { color: ui.c.warning }]}>{t("CreateIssue.noCreators")}</Text>
+                  ) : null}
+                </>
+              )}
               <HostTextInput
                 key={promptKey}
                 value={prompt}
@@ -656,17 +822,33 @@ export function CreateIssueModal({
               ) : null}
             </View>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 10, flexWrap: "wrap" }}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={mode === "agent" ? t("CreateIssue.switchToManual") : t("CreateIssue.switchToAgent")}
-                onPress={mode === "agent" ? switchToManual : switchToAgent}
-                style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 5 }, pressed && ui.s.pressed]}
-              >
-                <Icon name="ArrowLeftRight" size={14} color={ui.c.muted} />
-                <Text style={{ fontSize: 12, color: ui.c.muted }}>
-                  {mode === "agent" ? t("CreateIssue.switchToManual") : t("CreateIssue.switchToAgent")}
-                </Text>
-              </Pressable>
+              {paseoMode && !hostWorkspaceId ? null : (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    mode === "agent"
+                      ? paseoMode
+                        ? "Ручной режим"
+                        : t("CreateIssue.switchToManual")
+                      : paseoMode
+                        ? "Создать и отправить в Paseo"
+                        : t("CreateIssue.switchToAgent")
+                  }
+                  onPress={mode === "agent" ? switchToManual : switchToAgent}
+                  style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 5 }, pressed && ui.s.pressed]}
+                >
+                  <Icon name="ArrowLeftRight" size={14} color={ui.c.muted} />
+                  <Text style={{ fontSize: 12, color: ui.c.muted }}>
+                    {mode === "agent"
+                      ? paseoMode
+                        ? "Ручной режим"
+                        : t("CreateIssue.switchToManual")
+                      : paseoMode
+                        ? "Создать и отправить в Paseo"
+                        : t("CreateIssue.switchToAgent")}
+                  </Text>
+                </Pressable>
+              )}
               <Pressable
                 accessibilityRole="switch"
                 accessibilityLabel={t("CreateIssue.keepOpen")}

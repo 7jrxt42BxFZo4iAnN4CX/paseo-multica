@@ -24,6 +24,8 @@ export const connectionsViewSchema = z.object({
   coCreateDismissed: z.boolean(),
   hideUnassigned: z.boolean(),
   hideCardProject: z.boolean(),
+  hideNewButton: z.boolean(),
+  paseoMode: z.boolean(),
   storePath: z.string(),
 });
 export type ConnectionsView = z.infer<typeof connectionsViewSchema>;
@@ -162,6 +164,8 @@ export const preferencesSaveRpc = defineRpc({
     coCreateDismissed: z.boolean().optional(),
     hideUnassigned: z.boolean().optional(),
     hideCardProject: z.boolean().optional(),
+    hideNewButton: z.boolean().optional(),
+    paseoMode: z.boolean().optional(),
   }),
   output: connectionsViewSchema,
 });

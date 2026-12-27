@@ -24,6 +24,8 @@ interface StoredState {
   coCreateDismissed: boolean;
   hideUnassigned: boolean;
   hideCardProject: boolean;
+  hideNewButton: boolean;
+  paseoMode: boolean;
   servers: StoredServer[];
 }
 
@@ -63,7 +65,7 @@ function seedState(): StoredState {
     createdAt: now,
     updatedAt: now,
   };
-  return { version: 1, activeServerId: server.id, allowInternal: false, coCreateDismissed: false, hideUnassigned: false, hideCardProject: false, servers: [server] };
+  return { version: 1, activeServerId: server.id, allowInternal: false, coCreateDismissed: false, hideUnassigned: false, hideCardProject: false, hideNewButton: false, paseoMode: false, servers: [server] };
 }
 
 function coerceState(raw: unknown): StoredState {
@@ -96,6 +98,8 @@ function coerceState(raw: unknown): StoredState {
     coCreateDismissed: input.coCreateDismissed === true,
     hideUnassigned: input.hideUnassigned === true,
     hideCardProject: input.hideCardProject === true,
+    hideNewButton: input.hideNewButton === true,
+    paseoMode: input.paseoMode === true,
     servers,
   };
 }
@@ -153,6 +157,8 @@ function view(state: StoredState): ConnectionsView {
     coCreateDismissed: state.coCreateDismissed,
     hideUnassigned: state.hideUnassigned,
     hideCardProject: state.hideCardProject,
+    hideNewButton: state.hideNewButton,
+    paseoMode: state.paseoMode,
     storePath: storeFile,
   };
 }
@@ -264,12 +270,16 @@ export async function savePreferences(input: {
   coCreateDismissed?: boolean;
   hideUnassigned?: boolean;
   hideCardProject?: boolean;
+  hideNewButton?: boolean;
+  paseoMode?: boolean;
 }): Promise<ConnectionsView> {
   return mutate((state) => {
     if (typeof input.allowInternal === "boolean") state.allowInternal = input.allowInternal;
     if (typeof input.coCreateDismissed === "boolean") state.coCreateDismissed = input.coCreateDismissed;
     if (typeof input.hideUnassigned === "boolean") state.hideUnassigned = input.hideUnassigned;
     if (typeof input.hideCardProject === "boolean") state.hideCardProject = input.hideCardProject;
+    if (typeof input.hideNewButton === "boolean") state.hideNewButton = input.hideNewButton;
+    if (typeof input.paseoMode === "boolean") state.paseoMode = input.paseoMode;
     return view(state);
   });
 }

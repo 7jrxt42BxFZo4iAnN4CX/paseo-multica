@@ -70,6 +70,10 @@ export interface WorkbenchValue {
   hideUnassigned: boolean;
   /** Hide the Multica project name on issue cards (useful when the panel is already scoped to one project). */
   hideCardProject: boolean;
+  /** Hide all "create issue" (+ New / per-column plus) buttons on the board. */
+  hideNewButton: boolean;
+  /** Agent work goes through Paseo only: hide Multica agents/squads features in the plugin UI. */
+  paseoMode: boolean;
 }
 
 const WorkbenchContext = createContext<WorkbenchValue | null>(null);
@@ -271,6 +275,8 @@ export function WorkbenchProvider({
     hostParentAgentId,
     hideUnassigned: connections?.hideUnassigned === true,
     hideCardProject: connections?.hideCardProject === true,
+    hideNewButton: connections?.hideNewButton === true,
+    paseoMode: connections?.paseoMode === true,
   };
 
   return (

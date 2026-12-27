@@ -21,8 +21,10 @@ import { WorkflowsPage } from "./pages/Workflows";
 
 export function Shell() {
   const ctx = useWorkbench();
-  const { theme, compact, page, params, navigate, server, workspaces, workspaceId } = ctx;
+  const { theme, compact, page, params, navigate, server, workspaces, workspaceId, paseoMode } = ctx;
   const ui = useUi(theme, compact);
+  const hiddenByPaseoMode =
+    paseoMode && (page === "team" || page === "chat" || page === "autopilot" || page === "workflows");
   const [pickerOpen, setPickerOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -46,6 +48,8 @@ export function Shell() {
       <View style={{ flex: 1, minWidth: 0, backgroundColor: ui.c.canvas }}>
         {!server ? (
           <NoConnection loading={ctx.loading} error={ctx.bootstrapError} onSetup={() => navigate("settings")} />
+        ) : hiddenByPaseoMode ? (
+          <IssuesPage />
         ) : page === "overview" ? (
           <OverviewPage />
         ) : page === "issues" ? (

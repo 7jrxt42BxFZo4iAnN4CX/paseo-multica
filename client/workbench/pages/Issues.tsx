@@ -89,7 +89,7 @@ export function IssuesPage({
   projectControl?: ReactNode;
 } = {}) {
   const ctx = useWorkbench();
-  const { theme, compact, narrow, stacked, navCollapsed, api, statuses, bump, workspaceId, navigate, params, toast, invalidate, user } = ctx;
+  const { theme, compact, narrow, stacked, navCollapsed, api, statuses, bump, workspaceId, navigate, params, toast, invalidate, user, hideNewButton } = ctx;
   const ui = useUi(theme, compact);
   const sidebarHidden = embedded || compact || stacked || navCollapsed;
 
@@ -439,7 +439,7 @@ export function IssuesPage({
           })}
         </View>
 
-        <Btn ui={ui} label={t("Nav.10")} icon="Plus" onPress={() => openCreate()} />
+        {!hideNewButton ? <Btn ui={ui} label={t("Nav.10")} icon="Plus" onPress={() => openCreate()} /> : null}
         {projectControl}
       </View>
 
@@ -455,7 +455,11 @@ export function IssuesPage({
           icon="Inbox"
           title={search || view !== "all" || projectId ? t("Issues.24") : t("Issues.25")}
           description={t("Issues.26")}
-          action={<Btn ui={ui} label={t("Issues.27")} icon="Plus" tone="primary" onPress={() => openCreate()} />}
+          action={
+            hideNewButton ? undefined : (
+              <Btn ui={ui} label={t("Issues.27")} icon="Plus" tone="primary" onPress={() => openCreate()} />
+            )
+          }
         />
       ) : mode === "board" ? (
         <ScrollView
@@ -481,6 +485,7 @@ export function IssuesPage({
               dropActive={Boolean(drag && drag.over === column.key && drag.fromColumn !== column.key)}
               draggingIssueId={drag?.issue.id ?? null}
               drag={dragController}
+              hideCreateButton={hideNewButton}
             />
           ))}
         </ScrollView>
@@ -778,6 +783,7 @@ function BoardColumn({
   dropActive,
   draggingIssueId,
   drag,
+  hideCreateButton,
 }: {
   ui: Ui;
   column: (typeof BOARD)[number];
@@ -795,6 +801,7 @@ function BoardColumn({
   dropActive?: boolean;
   draggingIssueId?: string | null;
   drag?: DragController;
+  hideCreateButton?: boolean;
 }) {
   const { api } = useWorkbench();
   const primary = usePagedQuery<Issue>(
@@ -841,14 +848,16 @@ function BoardColumn({
         <Text style={{ fontSize: 13, fontWeight: "500", color: ui.c.fg }}>{t(column.label)}</Text>
         <Text style={{ fontSize: 12, color: ui.c.muted }}>{total}</Text>
         <View style={ui.s.grow} />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t("Issues.53", { a: t(column.label) })}
-          onPress={() => onCreate(column.status)}
-          style={({ pressed }) => [ui.s.iconBtn, pressed && ui.s.pressed]}
-        >
-          <Icon name="Plus" size={14} color={ui.c.muted} />
-        </Pressable>
+        {hideCreateButton ? null : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("Issues.53", { a: t(column.label) })}
+            onPress={() => onCreate(column.status)}
+            style={({ pressed }) => [ui.s.iconBtn, pressed && ui.s.pressed]}
+          >
+            <Icon name="Plus" size={14} color={ui.c.muted} />
+          </Pressable>
+        )}
       </View>
       <ScrollView
         style={{ flex: 1 }}
