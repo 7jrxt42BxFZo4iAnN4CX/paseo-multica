@@ -61,14 +61,24 @@ cloud (`https://api.multica.ai`) and any self-hosted Multica server.
   bottom-pinned transcript stays pinned while the viewport shrinks. Desktop is unchanged.
 - **Workspace board panel** — open **Multica** as a Paseo workspace panel to see the
   Multica board matched to that workspace's project (by project name, with a manual
-  project picker and "All workspace issues" option), without leaving the chat.
-- **Paseo-only mode** — when enabled for the connected server, Multica agent features are
-  hidden; issues and comments are dispatched to Paseo agents (main agent, new session or
-  existing session) and comment replies are relayed to the workspace's main Paseo agent.
+  project picker and "All workspace issues" option), without leaving the chat. Kanban
+  columns follow the workspace default workflow (statuses outside it are appended, closed
+  statuses stay last). If the chosen project is missing or ambiguous the panel asks for a
+  choice instead of silently showing all issues.
+- **Paseo-only mode** — a plugin-wide preference (applies to every connection). Multica
+  agent features and their issue/docs/create queries are hidden; in the workspace panel,
+  issues and comments are dispatched to Paseo agents (verified main agent of that
+  workspace, new session or explicitly chosen existing session) and comment replies are
+  relayed to the workspace's main Paseo agent. Without a verified parent session the
+  plugin asks for an explicit choice instead of guessing. In the full-screen console the
+  mode hides Multica agents but comments are saved to Multica only and a notice says so.
 - **Live updates & display** — issue columns/lists and the open issue refresh automatically
-  (4 s polling), cards show comment counts with new-comment deltas and optional priority
+  (4 s polling, keeping already loaded pages), statuses/workflows refresh every 10 s,
+  preferences every 3 s; cards show comment counts with new-comment deltas (shown next to
+  the full server count, so opening a long thread clears the delta) and optional priority
   dots, MCP-authored comments can be signed as **Agent** with optional avatar hiding, and
-  UI density can be set to default / compact / dense.
+  UI density can be set to default / compact / dense. Every new display/routing option
+  defaults to off / default density, so existing behavior is unchanged until toggled.
 - **Theme** — colors follow the hosting Paseo theme (light/dark), with the built-in
   palette as fallback.
 

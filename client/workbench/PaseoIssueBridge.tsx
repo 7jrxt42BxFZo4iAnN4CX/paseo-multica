@@ -6,6 +6,7 @@ import { Btn, Select, type Ui } from "./bits";
 import { useWorkbench } from "./context";
 import { t } from "./i18n";
 import type { Issue } from "./model";
+import { agentBelongsToWorkspace, selectMainAgent } from "./paseo-selection";
 
 export function buildIssuePrompt(issue: Issue, note: string): string {
   const parts: string[] = [];
@@ -47,7 +48,7 @@ export async function loadWorkspaceAgents(paseo: PaseoClient, workspaceId: strin
       const agent = entry.agent;
       // Require an explicit match: an unbound session must never be treated as
       // belonging to whichever workspace happens to be open.
-      if (agent.workspaceId !== workspaceId || seen.has(agent.id)) continue;
+      if (!agentBelongsToWorkspace(workspaceId, agent.workspaceId) || seen.has(agent.id)) continue;
       seen.add(agent.id);
       agents.push({
         id: agent.id,
@@ -106,9 +107,7 @@ async function sendPromptToMain(opts: {
   if (agents.length === 0) {
     throw new Error(t("PaseoPanel.51"));
   }
-  const main = opts.parentAgentId
-    ? agents.find((agent) => agent.id === opts.parentAgentId)
-    : undefined;
+  const main = selectMainAgent(agents, opts.parentAgentId);
   if (!main) {
     // Never guess the main agent: without a verified parent session the task
     // and comment content could go to an unrelated conversation.

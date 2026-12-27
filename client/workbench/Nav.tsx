@@ -344,7 +344,7 @@ export const WORK_VIEWS: { key: string; label: string; icon: string; query: Reco
 
 function WorkNav() {
   const ctx = useWorkbench();
-  const { theme, compact, api, workspaceId, bump, params, navigate, user } = ctx;
+  const { theme, compact, api, workspaceId, bump, params, navigate, user, paseoMode } = ctx;
   const ui = useUi(theme, compact);
   const key = `${workspaceId}:${bump}`;
   const total = (data: unknown) => num(asRecord(data).total, 0);
@@ -353,15 +353,18 @@ function WorkNav() {
   // 「我的工作」= 指派给我 + 我拥有的智能体名下的任务；服务端无 OR 过滤，自动扫页客户端计数
   const myAgents = useQuery(
     api,
-    user?.id ? "/api/agents" : null,
+    user?.id && !paseoMode ? "/api/agents" : null,
     {
       query: { include_archived: "true", limit: 100 },
       pollMs: 15000,
       select: (data) => asList<Agent>(data, "agents").filter((agent) => agent.owner_id === user?.id).map((agent) => agent.id),
     },
-    `${key}:myagents`,
+    `${key}:myagents:${paseoMode ? "off" : "on"}`,
   );
-  const mineIds = useMemo(() => (user?.id ? [user.id, ...(myAgents.data ?? [])] : null), [user?.id, myAgents.data]);
+  const mineIds = useMemo(
+    () => (user?.id ? [user.id, ...(paseoMode ? [] : (myAgents.data ?? []))] : null),
+    [user?.id, myAgents.data, paseoMode],
+  );
   const mineFilter = useCallback(
     (issue: Issue) => Boolean(mineIds && issue.assignee_id && mineIds.includes(issue.assignee_id)),
     [mineIds],

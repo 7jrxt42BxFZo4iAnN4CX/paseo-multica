@@ -1,3 +1,4 @@
+import { mergePolledPage } from "./pagination";
 import { localizeError, t } from "./i18n";
 import { useRpc } from "@getpaseo/plugin/client";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -197,14 +198,6 @@ export function usePagedQuery<T = Record<string, unknown>>(
     };
   }, []);
 
-  const itemId = (item: T): string | null => {
-    if (!item || typeof item !== "object") return null;
-    const id = (item as { id?: unknown }).id;
-    if (typeof id === "string") return id;
-    if (typeof id === "number") return String(id);
-    return null;
-  };
-
   type RunMode = "reset" | "more" | "poll";
   const runRef = useRef<(mode: RunMode) => Promise<void>>(async () => undefined);
 
@@ -239,16 +232,7 @@ export function usePagedQuery<T = Record<string, unknown>>(
             // Refresh the first page only and keep the already loaded tail;
             // polling must never drop pages the user scrolled to.
             const totalKnown = Number.isFinite(nextTotal) && nextTotal <= list.length;
-            if (totalKnown) {
-              merged = list;
-            } else {
-              const headIds = new Set(list.map(itemId).filter((id): id is string => Boolean(id)));
-              const tail = itemsRef.current.slice(pageSize).filter((item) => {
-                const id = itemId(item);
-                return !id || !headIds.has(id);
-              });
-              merged = [...list, ...tail];
-            }
+            merged = mergePolledPage(itemsRef.current, list, pageSize, totalKnown);
           } else {
             merged = list;
           }

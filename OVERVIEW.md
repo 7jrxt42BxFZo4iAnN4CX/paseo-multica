@@ -107,23 +107,37 @@ its own key, workspace and internal-route preference.
   its project name (or a manually chosen project / "All workspace issues"); the choice is
   persisted per workspace panel tab. The panel embeds the board, opens issue details in a
   native popup modal (configurable), and polls issues (4 s), open issue detail (4 s),
-  parent/children (8 s) and comment counts (4 s, daemon cache 5 s) so changes made through
-  MCP, the CLI or another client appear automatically.
-- **Paseo-only mode** — a daemon-side preference (`paseoMode`). When enabled, Multica's
-  agent/squad features are hidden (agent assignees, mentions, rerun, run logs, Team/Chat/
-  Automation/Workflows pages and command links), creating an issue through agent mode
-  first creates the Multica issue and then dispatches a prompt to a Paseo agent (main
-  agent of the hosting workspace, a new Paseo session, or an existing session), with an
-  optional extra comment for Paseo that is not saved on the issue. Comments and replies
-  posted in the plugin are relayed to the workspace's main Paseo agent as a `steer`
-  message; changing an issue's status/assignee in this mode clears Multica agent
-  assignees. Multica's own agent API is not called by the plugin in this mode.
-- **Display preferences** — daemon-side toggles in Settings → Display (with the Paseo-only mode switch in a separate **Paseo** card on the same tab):
-  hide unassigned placeholders, hide project names on cards, hide the toolbar **New**
-  button, open issue detail in a popup, show priority as colored dots, render
-  MCP-authored comments (`actor_source: "mcp"`) with the author name replaced by a red
-  **Agent** label, hide the avatar on MCP comments, and UI density (`default`, `compact`,
-  `dense`). Colors follow the host Paseo theme.
+  parent/children (8 s), projects (5 s), statuses and default workflow (10 s) and comment
+  counts (4 s, daemon cache 5 s, shared in-flight fetches, retry backoff and a global cap
+  of four outbound comment-count requests) so changes made through MCP, the CLI or another
+  client appear automatically. Board columns follow the default workflow steps ordered by
+  category bucket (closed/cancelled last, workspace status order inside a bucket); statuses
+  missing from the workflow are appended so no issue disappears. If an explicit project
+  choice is missing or ambiguous (or two projects match automatically), the panel blocks
+  the board and asks for a choice instead of showing all issues. Every API call from a
+  panel is bound to the server/workspace shown on screen; if another surface switches the
+  active workspace, the old panel keeps operating on its own workspace until it refreshes.
+- **Paseo-only mode** — a daemon-side, plugin-wide preference (`paseoMode`, applies to all
+  connections). When enabled, Multica's agent/squad features are hidden and the issue,
+  detail, create and docs surfaces do not request `/api/agents` or `/api/squads` (the API
+  explorer still lets you call any route explicitly). Creating an issue through agent mode
+  in a workspace panel first creates the Multica issue and then dispatches a prompt to a
+  Paseo agent (verified main agent of the hosting workspace, a new Paseo session, or an
+  explicitly chosen session), with an optional extra comment for Paseo that is not saved
+  on the issue. Comments and replies posted in the workspace panel are relayed to that
+  workspace's verified main Paseo agent as a `steer` message; without a verified parent
+  session the plugin refuses to guess and asks for an explicit session. In the full-screen
+  console comments are saved to Multica only and a notice explains how to open the
+  workspace panel. Changing an issue's status/assignee in this mode clears Multica agent
+  assignees. Prompt text is localized through the same bilingual catalog.
+- **Display preferences** — daemon-side toggles in Settings → Display (with the Paseo-only
+  mode switch in a separate **Paseo** card on the same tab): hide unassigned placeholders
+  (an assigned issue can still be unassigned from the detail selector), hide project names
+  on cards, hide the toolbar **New** button, open issue detail in a popup, show priority as
+  colored dots, render MCP-authored comments (`actor_source: "mcp"`) with the author name
+  replaced by a red **Agent** label, hide the avatar on MCP comments, and UI density
+  (`default`, `compact`, `dense`). All toggles default to off and density to `default`, so
+  the out-of-the-box behavior matches the base plugin. Colors follow the host Paseo theme.
 - **Co-creation banner** — the overview page shows a one-line banner inviting GitHub
   issues and pull requests. The links open github.com in the system browser only when
   clicked. Dismissing it persists `coCreateDismissed` in the daemon-side
@@ -137,10 +151,12 @@ its own key, workspace and internal-route preference.
 
 ## Where your data goes
 
-- The only network destination is the Multica base URL you configure. There is no
+- The only Multica API destination is the Multica base URL you configure. There is no
   telemetry, no hidden network call, no dynamic code execution, and nothing is downloaded
   or installed while the plugin runs. The co-creation banner's issue / PR buttons open
-  GitHub in the system browser on click; the plugin itself sends no data there.
+  GitHub in the system browser on click; the plugin itself sends no data there. Member and
+  agent avatars returned by Multica may be remote URLs; the client renders them as images
+  when the server supplies an avatar URL (the same behavior as the base plugin).
 - The API key is stored only on the daemon host, in `~/.paseo/multica/connections.json`
   with file mode `0600`. It is never sent to the interface; settings show a masked form
   such as `mul_…abcd`. The daemon attaches it as an `Authorization: Bearer` header on
@@ -161,13 +177,19 @@ its own key, workspace and internal-route preference.
   complete. This per-comment cap is tighter than the client's `HTML_PREVIEW_MAX_SOURCE`
   (200,000): HTML blocks inside comments must fit within the 20,000-character comment clip,
   while issue descriptions and docs rely on the 200,000-character preview limit.
-- Comment-count polling requests each issue's comments with `limit=2000&summary=true`, which
-  is the upstream bounded projection (exempt from the per-issue heavy-comment limit), and
-  caches counts in daemon memory for 5 s keyed by server + workspace + issue. Transient
-  failures are not cached as zero.
-- In Paseo-only mode, prompts to Paseo agents contain the issue identifier/title, status,
-  priority, description and the user's comment (or the Paseo-only note when creating), and
-  are sent to the local Paseo daemon only; the plugin performs no additional network calls.
+- Comment-count polling requests each issue's comments with `limit=2000&summary=true` and
+  accepts an array, `{ total }` or `{ comments }`; it caches counts in daemon memory for
+  5 s keyed by server + workspace + issue, deduplicates in-flight fetches, backs off 15 s
+  after failures and caps global outbound count requests at four. Transient failures are
+  never cached as zero. Opening an issue marks seen using the same server count as the
+  card so long threads clear the new-comment delta.
+- The issue insight poll distinguishes a failed sub-request from an empty result: failed
+  parts keep the previously loaded data instead of overwriting it with empty arrays.
+- In Paseo-only mode, prompts to Paseo agents are localized and contain the issue
+  identifier/title, status, priority, description and the user's comment (or the
+  Paseo-only note when creating); replies include the parent comment quote. They are sent
+  to the local Paseo daemon only, and the message metadata records the `multica.issue`
+  identifier. The plugin performs no additional network calls.
 - Files selected in the create dialog are read only by the desktop/web client, sent to
   the Paseo daemon as base64, and uploaded to the configured Multica server's
   `/api/upload-file`; the plugin sends them nowhere else and does not log their contents.

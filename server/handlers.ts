@@ -17,6 +17,7 @@ import {
   workspaceSelectRpc,
   taskLogRpc,
 } from "../shared/contracts";
+import { parseCommentCount } from "./comment-count";
 import { normalizeBaseUrl, probeConnection, requestMultica, uploadMulticaFile } from "./multica";
 import {
   activateConnection,
@@ -386,17 +387,7 @@ export function createHandlers() {
             commentCountRetryAt.set(key, Date.now() + COMMENT_COUNT_RETRY_MS);
             return null;
           }
-          const data = result.data as unknown;
-          let count: number | null = null;
-          if (Array.isArray(data)) count = data.length;
-          else if (data && typeof data === "object") {
-            const payload = data as Record<string, unknown>;
-            if (typeof payload.total === "number" && Number.isInteger(payload.total) && payload.total >= 0) {
-              count = payload.total;
-            } else if (Array.isArray(payload.comments)) {
-              count = payload.comments.length;
-            }
-          }
+          const count = parseCommentCount(result.data);
           if (count === null) {
             commentCountRetryAt.set(key, Date.now() + COMMENT_COUNT_RETRY_MS);
             return null;
