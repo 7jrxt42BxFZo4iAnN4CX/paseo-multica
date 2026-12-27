@@ -398,15 +398,17 @@ export function SettingsPage({ initialTab }: { initialTab?: "connection" | "work
         <Divider ui={ui} />
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Скрывать кнопки создания задачи"
+          accessibilityLabel="Скрывать кнопку + New"
           onPress={() => void toggleHideNewButton()}
           disabled={hideNewButtonBusy}
           style={({ pressed }) => [ui.s.row, { gap: 10, paddingVertical: 4 }, pressed && ui.s.pressed]}
         >
           <Icon name="PlusSquare" size={17} color={connections?.hideNewButton ? ui.c.accent : ui.c.muted} />
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={[ui.s.body, { fontWeight: "600" }]}>Скрывать «+ New» и «+» в колонках</Text>
-            <Text style={ui.s.tiny}>Убрать кнопки создания задачи с доски.</Text>
+            <Text style={[ui.s.body, { fontWeight: "600" }]}>Скрывать кнопку «+ New»</Text>
+            <Text style={ui.s.tiny}>
+              Убрать общую кнопку создания в тулбаре; «+» в колонках остаётся всегда.
+            </Text>
           </View>
           <View
             style={{
