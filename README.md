@@ -12,9 +12,10 @@ cloud (`https://api.multica.ai`) and any self-hosted Multica server.
   and agent roster in an equal-height two-column grid. A dismissible co-creation banner
   links to GitHub issues / PRs; once dismissed it stays hidden across restarts.
 - **Issues** — workflow-driven kanban: columns follow the workspace default workflow
-  steps (custom statuses included, built-in six-column fallback when no workflow is
-  available) with per-column pagination and server-side column totals, plus a 36px list
-  view; search, project filter and saved views (all / mine / active / done / closed).
+  steps (custom statuses included and statuses outside the workflow appended; closed
+  statuses last; built-in fallback before statuses load) with per-column pagination and
+  loaded-item totals, plus a 36px list view; search, project filter and saved views
+  (all / mine / active / done / closed).
 - **Create with agent** — the New task dialog defaults to agent mode: pick an agent or
   squad, describe the work, set project / priority / due date, attach files on
   desktop/web, switch to manual, and keep the dialog open for another task.
@@ -78,7 +79,10 @@ cloud (`https://api.multica.ai`) and any self-hosted Multica server.
   the full server count, so opening a long thread clears the delta) and optional priority
   dots, MCP-authored comments can be signed as **Agent** with optional avatar hiding, and
   UI density can be set to default / compact / dense. Every new display/routing option
-  defaults to off / default density, so existing behavior is unchanged until toggled.
+  defaults to off / default density (existing `connections.json` files get those
+  defaults). Intentional behavior changes without a switch: workflow-driven columns,
+  Paseo theme colors, live polling, drag-and-drop, comment counters, MCP badge and the
+  single-row comment composer.
 - **Theme** — colors follow the hosting Paseo theme (light/dark), with the built-in
   palette as fallback.
 

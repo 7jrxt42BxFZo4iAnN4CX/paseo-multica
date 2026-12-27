@@ -588,6 +588,9 @@ export function IssueDetailPage({ issueId, onClose }: { issueId: string; onClose
 
   const content = (
     <>
+      {insights.failed.runs || insights.failed.usage || insights.failed.timeline || insights.failed.comments ? (
+        <ErrorNote ui={ui} message={t("PaseoPanel.116")} onRetry={insights.refresh} />
+      ) : null}
       {paseoMode && !hostWorkspaceId ? (
         <View style={[ui.s.panel, { padding: 10 }]}>
           <Text style={ui.s.tiny}>{t("PaseoPanel.115")}</Text>
@@ -742,9 +745,11 @@ export function IssueDetailPage({ issueId, onClose }: { issueId: string; onClose
           </View>
         ) : comments.length === 0 ? (
           <View style={ui.s.panel}>
-            <Text style={[ui.s.tiny, { padding: 16 }]}>
-              {paseoMode ? t("PaseoPanel.98") : t("IssueDetail.56")}
-            </Text>
+            {insights.failed.comments ? null : (
+              <Text style={[ui.s.tiny, { padding: 16 }]}>
+                {paseoMode ? t("PaseoPanel.98") : t("IssueDetail.56")}
+              </Text>
+            )}
             {!paseoMode
               ? activeTasks.map((task) => (
                   <RunningResponseRow key={task.id} ui={ui} task={task} agent={agentOf(task)} onOpenLog={setRunLogId} onStop={setStopTask} />
@@ -997,7 +1002,18 @@ export function IssueDetailPage({ issueId, onClose }: { issueId: string; onClose
                     },
                   ]),
               ...(paseoMode
-                ? []
+                ? issue.assignee_id && (issue.assignee_type === "agent" || issue.assignee_type === "squad")
+                  ? [
+                      {
+                        value: `${issue.assignee_type}:${issue.assignee_id}`,
+                        label:
+                          issue.assignee_type === "agent"
+                            ? t("PaseoPanel.117")
+                            : t("PaseoPanel.118"),
+                        icon: issue.assignee_type === "agent" ? "Bot" : "Users",
+                      },
+                    ]
+                  : []
                 : agents.map((agent) => ({ value: `agent:${agent.id}`, label: agent.name, icon: "Bot" }))),
               ...members.map((member) => ({ value: `member:${member.id}`, label: member.name, icon: "User" })),
             ]}

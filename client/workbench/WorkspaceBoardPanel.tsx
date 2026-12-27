@@ -255,13 +255,21 @@ function PanelData({
   const projectsLoading = projectsQuery.loading && projects.length === 0;
   const unresolvedExplicit = choice !== "auto" && choice !== "all" && !projectsLoading && !projectsQuery.error && !resolvedProject;
   const ambiguousAuto = choice === "auto" && !projectsLoading && !projectsQuery.error && autoMatch.ambiguous;
+  // Never render the unfiltered board while a non-"all" selection is loading or
+  // its project list failed: that would expose every workspace issue.
+  const projectBlocked =
+    choice !== "all" &&
+    (projectsLoading || Boolean(projectsQuery.error) || unresolvedExplicit || ambiguousAuto);
 
   const creatingRef = useRef(creating);
   creatingRef.current = creating;
+  const workspaceIdRef = useRef(workspaceId);
+  workspaceIdRef.current = workspaceId;
 
   const createProject = useCallback(async () => {
     const title = workspaceProjectName.trim();
     if (!title || creatingRef.current) return;
+    const originWorkspace = workspaceId;
     onCreating(true);
     try {
       const result = await ctx.api({
@@ -279,13 +287,15 @@ function PanelData({
           : null;
       const id = typeof created?.id === "string" ? created.id : "";
       projectsQuery.refresh();
-      if (id) onChooseProject(id);
+      if (id && workspaceIdRef.current === originWorkspace) onChooseProject(id);
     } catch (cause) {
-      onNotice(cause instanceof Error ? cause.message : String(cause));
+      if (workspaceIdRef.current === originWorkspace) {
+        onNotice(cause instanceof Error ? cause.message : String(cause));
+      }
     } finally {
       onCreating(false);
     }
-  }, [ctx, onChooseProject, onCreating, onNotice, projectsQuery, workspaceProjectName]);
+  }, [ctx, onChooseProject, onCreating, onNotice, projectsQuery, workspaceId, workspaceProjectName]);
 
   return (
     <PanelScaffold
@@ -300,7 +310,7 @@ function PanelData({
       choice={choice}
       resolvedProject={resolvedProject}
       autoProject={autoProject}
-      projectBlocked={unresolvedExplicit || ambiguousAuto}
+      projectBlocked={projectBlocked}
       pickerOpen={pickerOpen}
       onPickerOpenChange={onPickerOpenChange}
       onChooseProject={onChooseProject}
@@ -490,14 +500,20 @@ function PanelScaffold({
 
       <View style={{ flex: 1, minHeight: 0 }}>
         {projectBlocked ? (
-          <View style={{ flex: 1, padding: 12 }}>
-            <Empty
-              ui={ui}
-              icon="FolderKanban"
-              title={t("PaseoPanel.103")}
-              description={t("PaseoPanel.102")}
-              action={<Btn ui={ui} label={t("PaseoPanel.12")} icon="FolderKanban" onPress={() => onPickerOpenChange(true)} />}
-            />
+          <View style={{ flex: 1, padding: 12, gap: 10, justifyContent: projectsLoading ? "center" : "flex-start" }}>
+            {projectsLoading ? (
+              <Loading />
+            ) : projectsError ? (
+              <ErrorNote ui={ui} message={projectsError} onRetry={onRefreshProjects} />
+            ) : (
+              <Empty
+                ui={ui}
+                icon="FolderKanban"
+                title={t("PaseoPanel.103")}
+                description={t("PaseoPanel.102")}
+                action={<Btn ui={ui} label={t("PaseoPanel.12")} icon="FolderKanban" onPress={() => onPickerOpenChange(true)} />}
+              />
+            )}
           </View>
         ) : page === "issue" && issueId && !ctx.issuePopup ? (
           <IssueDetailPage key={issueId} issueId={issueId} />

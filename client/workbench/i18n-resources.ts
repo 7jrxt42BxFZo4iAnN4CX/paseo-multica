@@ -1280,7 +1280,10 @@ export const resources = {
     "112": "Agent",
     "113": "status",
     "114": "priority",
-    "115": "Paseo-only mode is active. In the full-screen console comments are saved to Multica only; open the Multica workspace panel to dispatch them to Paseo."
+    "115": "Paseo-only mode is active. In the full-screen console comments are saved to Multica only; open the Multica workspace panel to dispatch them to Paseo.",
+    "116": "Some issue data failed to load. Retry.",
+    "117": "Multica agent (hidden)",
+    "118": "Multica squad (hidden)"
   }
 },
   "zh-CN": {
@@ -2563,7 +2566,10 @@ export const resources = {
     "112": "Agent",
     "113": "状态",
     "114": "优先级",
-    "115": "已启用 Paseo 专用模式。在全屏控制台中评论只会保存到 Multica；请在 Multica 工作区面板中打开以派发给 Paseo。"
+    "115": "已启用 Paseo 专用模式。在全屏控制台中评论只会保存到 Multica；请在 Multica 工作区面板中打开以派发给 Paseo。",
+    "116": "部分任务数据加载失败，请重试。",
+    "117": "Multica 智能体（已隐藏）",
+    "118": "Multica 小队（已隐藏）"
   }
 },
 } as const;

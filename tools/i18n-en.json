@@ -1211,5 +1211,8 @@
   "PaseoPanel.112": "Agent",
   "PaseoPanel.113": "status",
   "PaseoPanel.114": "priority",
-  "PaseoPanel.115": "Paseo-only mode is active. In the full-screen console comments are saved to Multica only; open the Multica workspace panel to dispatch them to Paseo."
+  "PaseoPanel.115": "Paseo-only mode is active. In the full-screen console comments are saved to Multica only; open the Multica workspace panel to dispatch them to Paseo.",
+  "PaseoPanel.116": "Some issue data failed to load. Retry.",
+  "PaseoPanel.117": "Multica agent (hidden)",
+  "PaseoPanel.118": "Multica squad (hidden)"
 }

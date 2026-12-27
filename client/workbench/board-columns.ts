@@ -3,6 +3,7 @@ export type BoardBucket = "unstarted" | "started" | "done" | "closed";
 export interface BoardStatusLike {
   key: string;
   category?: string;
+  is_system?: boolean;
 }
 
 export const BUCKET_RANK: Record<BoardBucket, number> = {
@@ -30,6 +31,11 @@ export function orderBoardStatuses<T extends BoardStatusLike>(
 ): T[] {
   const byKey = new Map(statuses.map((entry) => [entry.key, entry]));
   const statusOrder = new Map(statuses.map((entry, index) => [entry.key, index]));
+  const stepOrder = new Map<string, number>();
+  for (const step of steps) {
+    const key = step.status_key;
+    if (key && !stepOrder.has(key)) stepOrder.set(key, stepOrder.size);
+  }
   const seen = new Set<string>();
   const out: T[] = [];
   const push = (key: string | null | undefined) => {
@@ -44,6 +50,17 @@ export function orderBoardStatuses<T extends BoardStatusLike>(
   out.sort((a, b) => {
     const rank = BUCKET_RANK[bucketOfCategory(String(a.category ?? ""))] - BUCKET_RANK[bucketOfCategory(String(b.category ?? ""))];
     if (rank !== 0) return rank;
+    // Built-in statuses anchor each section; custom statuses follow in workflow
+    // order so the default workflow really drives column order.
+    const builtin = Number(a.is_system !== true) - Number(b.is_system !== true);
+    if (builtin !== 0) return builtin;
+    const aStep = stepOrder.get(a.key);
+    const bStep = stepOrder.get(b.key);
+    if (aStep !== undefined || bStep !== undefined) {
+      if (aStep === undefined) return 1;
+      if (bStep === undefined) return -1;
+      if (aStep !== bStep) return aStep - bStep;
+    }
     return (statusOrder.get(a.key) ?? 0) - (statusOrder.get(b.key) ?? 0);
   });
   return out;

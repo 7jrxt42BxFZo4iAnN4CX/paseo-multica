@@ -115,8 +115,8 @@ its own key, workspace and internal-route preference.
   missing from the workflow are appended so no issue disappears. If an explicit project
   choice is missing or ambiguous (or two projects match automatically), the panel blocks
   the board and asks for a choice instead of showing all issues. Every API call from a
-  panel is bound to the server/workspace shown on screen; if another surface switches the
-  active workspace, the old panel keeps operating on its own workspace until it refreshes.
+  panel is bound to the server/workspace shown on screen at request time; when the 3 s
+  connection poll picks up a switch, the panel reloads for the new workspace.
 - **Paseo-only mode** — a daemon-side, plugin-wide preference (`paseoMode`, applies to all
   connections). When enabled, Multica's agent/squad features are hidden and the issue,
   detail, create and docs surfaces do not request `/api/agents` or `/api/squads` (the API

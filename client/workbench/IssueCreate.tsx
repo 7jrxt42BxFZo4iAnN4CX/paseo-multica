@@ -147,6 +147,7 @@ export function CreateIssueModal({
     theme,
     compact,
     api,
+    server,
     statuses,
     workspaceId,
     user,
@@ -386,6 +387,8 @@ export function CreateIssueModal({
         filename: file.name,
         contentType: file.mimeType,
         dataBase64: file.base64,
+        serverId: server?.id,
+        workspaceId: workspaceId || undefined,
       });
     } catch (cause) {
       return { ok: false, status: 0, error: errorMessage(cause) };
@@ -583,6 +586,13 @@ export function CreateIssueModal({
       return;
     }
 
+    if (pendingIssue) {
+      // The issue was already created before a failed Paseo dispatch; opening
+      // it instead of POSTing again avoids a duplicate.
+      setBusy(false);
+      onCreated(pendingIssue);
+      return;
+    }
     if (!title.trim()) {
       setBusy(false);
       setError(t("CreateIssue.titleRequired"));
@@ -644,7 +654,7 @@ export function CreateIssueModal({
     ? t("CreateIssue.sending")
     : uploading
       ? t("CreateIssue.uploading")
-      : pendingIssue
+      : pendingIssue && mode === "agent"
         ? t("PaseoPanel.95")
         : justSent
           ? t("CreateIssue.sent")

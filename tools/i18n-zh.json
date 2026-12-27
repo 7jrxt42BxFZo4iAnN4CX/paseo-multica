@@ -1211,5 +1211,8 @@
   "PaseoPanel.112": "Agent",
   "PaseoPanel.113": "状态",
   "PaseoPanel.114": "优先级",
-  "PaseoPanel.115": "已启用 Paseo 专用模式。在全屏控制台中评论只会保存到 Multica；请在 Multica 工作区面板中打开以派发给 Paseo。"
+  "PaseoPanel.115": "已启用 Paseo 专用模式。在全屏控制台中评论只会保存到 Multica；请在 Multica 工作区面板中打开以派发给 Paseo。",
+  "PaseoPanel.116": "部分任务数据加载失败，请重试。",
+  "PaseoPanel.117": "Multica 智能体（已隐藏）",
+  "PaseoPanel.118": "Multica 小队（已隐藏）"
 }

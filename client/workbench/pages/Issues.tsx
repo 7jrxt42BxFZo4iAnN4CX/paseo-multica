@@ -723,7 +723,7 @@ function IssueCard({
   dragging?: boolean;
   commentCount?: number;
 }) {
-  const { hideUnassigned, hideCardProject, priorityDots, density, server, workspaceId } = useWorkbench();
+  const { hideUnassigned, hideCardProject, priorityDots, density, server, workspaceId, paseoMode } = useWorkbench();
   const dk = density === "dense" ? 2 : density === "compact" ? 1 : 0;
   const dragRef = useRef(drag);
   dragRef.current = drag;
@@ -899,7 +899,7 @@ function BoardColumn({
   draggingIssueId?: string | null;
   drag?: DragController;
 }) {
-  const { api, density } = useWorkbench();
+  const { api, density, paseoMode } = useWorkbench();
   const dk = density === "dense" ? 2 : density === "compact" ? 1 : 0;
   const primary = usePagedQuery<Issue>(
     api,
@@ -992,7 +992,16 @@ function BoardColumn({
               ui={ui}
               issue={issue}
               project={issue.project_id ? projectMap.get(issue.project_id) : undefined}
-              assignee={issue.assignee_id ? assigneeMap.get(issue.assignee_id) : undefined}
+              assignee={
+                issue.assignee_id
+                  ? assigneeMap.get(issue.assignee_id) ??
+                    (paseoMode && issue.assignee_type === "agent"
+                      ? { name: t("PaseoPanel.117") }
+                      : paseoMode && issue.assignee_type === "squad"
+                        ? { name: t("PaseoPanel.118") }
+                        : undefined)
+                  : undefined
+              }
               running={workingAgents.get(issue.id)}
               onPress={() => onOpen(issue.id)}
               columnKey={column.key}

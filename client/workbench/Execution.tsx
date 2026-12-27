@@ -72,6 +72,9 @@ export function RunningResponseRow({
   const logRpc = useRpc(taskLogRpc);
   const logRef = useRef(logRpc);
   logRef.current = logRpc;
+  const scope = useWorkbench();
+  const scopeRef = useRef(scope);
+  scopeRef.current = scope;
   const [step, setStep] = useState<string | null>(null);
   const [, setTick] = useState(0);
   const taskId = task.id;
@@ -81,7 +84,11 @@ export function RunningResponseRow({
     let timer: ReturnType<typeof setTimeout> | null = null;
     const load = async () => {
       try {
-        const result = await logRef.current({ taskId });
+        const result = await logRef.current({
+          taskId,
+          serverId: scopeRef.current.server?.id,
+          workspaceId: scopeRef.current.workspaceId || undefined,
+        });
         if (!alive) return;
         const msgs = (result.messages ?? []) as { type?: string; tool?: string; input?: Record<string, unknown>; content?: string }[];
         for (let i = msgs.length - 1; i >= 0; i--) {
@@ -255,7 +262,20 @@ export interface IssueInsights {
 }
 
 /** 服务端聚合 task-runs / usage / timeline / comments，避免客户端逐条查询的不稳定。 */
-export function useIssueInsights(issueId: string, bump: number, ready = true): IssueInsights & { loading: boolean; loadedFor: string | null; refresh: () => void } {
+export interface IssueInsightsFailed {
+  runs: boolean;
+  usage: boolean;
+  timeline: boolean;
+  comments: boolean;
+}
+
+const NO_INSIGHTS_FAILURE: IssueInsightsFailed = { runs: false, usage: false, timeline: false, comments: false };
+
+export function useIssueInsights(
+  issueId: string,
+  bump: number,
+  ready = true,
+): IssueInsights & { loading: boolean; loadedFor: string | null; failed: IssueInsightsFailed; refresh: () => void } {
   const fetchRpc = useRpc(issueInsightsRpc);
   const fetchRef = useRef(fetchRpc);
   fetchRef.current = fetchRpc;
@@ -267,6 +287,7 @@ export function useIssueInsights(issueId: string, bump: number, ready = true): I
   const [data, setData] = useState<IssueInsights>(empty);
   const [loading, setLoading] = useState(true);
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
+  const [failed, setFailed] = useState<IssueInsightsFailed>(NO_INSIGHTS_FAILURE);
   const [tick, setTick] = useState(0);
 
   // Reset immediately when the issue or workspace context changes so previous
@@ -275,6 +296,7 @@ export function useIssueInsights(issueId: string, bump: number, ready = true): I
     setData(empty());
     setLoading(true);
     setLoadedFor(null);
+    setFailed(NO_INSIGHTS_FAILURE);
   }, [scopeKey]);
 
   useEffect(() => {
@@ -309,11 +331,20 @@ export function useIssueInsights(issueId: string, bump: number, ready = true): I
           timeline: failed.timeline ? prev.timeline : timeline,
           comments: failed.comments ? prev.comments : comments,
         }));
+        setFailed({
+          runs: failed.runs === true,
+          usage: failed.usage === true,
+          timeline: failed.timeline === true,
+          comments: failed.comments === true,
+        });
         if (!failed.comments) setLoadedFor(issueId);
         setLoading(false);
       } catch {
         // 保留上一次数据，下一轮轮询自愈；退出 loading 避免永久转圈
-        if (alive) setLoading(false);
+        if (alive) {
+          setFailed({ runs: true, usage: true, timeline: true, comments: true });
+          setLoading(false);
+        }
       } finally {
         inFlight = false;
       }
@@ -326,7 +357,7 @@ export function useIssueInsights(issueId: string, bump: number, ready = true): I
     };
   }, [issueId, serverId, workspaceId, bump, tick, ready]);
 
-  return { ...data, loading, loadedFor, refresh: () => setTick((v) => v + 1) };
+  return { ...data, loading, loadedFor, failed, refresh: () => setTick((v) => v + 1) };
 }
 
 function str(v: unknown): string {
@@ -696,6 +727,9 @@ export function useTaskSteps(taskId: string | null, running: boolean, startedAt:
   const logRpc = useRpc(taskLogRpc);
   const logRef = useRef(logRpc);
   logRef.current = logRpc;
+  const scope = useWorkbench();
+  const scopeRef = useRef(scope);
+  scopeRef.current = scope;
   const [messages, setMessages] = useState<RawMessage[]>([]);
   const [loading, setLoading] = useState(Boolean(taskId));
   useEffect(() => {
@@ -705,7 +739,11 @@ export function useTaskSteps(taskId: string | null, running: boolean, startedAt:
     setLoading(true);
     const load = async () => {
       try {
-        const result = await logRef.current({ taskId });
+        const result = await logRef.current({
+          taskId,
+          serverId: scopeRef.current.server?.id,
+          workspaceId: scopeRef.current.workspaceId || undefined,
+        });
         if (!alive) return;
         setMessages((result.messages ?? []) as RawMessage[]);
         setLoading(false);

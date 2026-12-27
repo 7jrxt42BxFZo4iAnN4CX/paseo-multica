@@ -247,7 +247,11 @@ export const issueInsightsRpc = defineRpc({
 
 export const taskLogRpc = defineRpc({
   name: "workbench.task_log",
-  input: z.object({ taskId: z.string() }),
+  input: z.object({
+    taskId: z.string(),
+    serverId: z.string().optional(),
+    workspaceId: z.string().optional(),
+  }),
   output: z.object({
     messages: z.array(z.record(z.string(), z.unknown())),
     error: z.string().nullable(),

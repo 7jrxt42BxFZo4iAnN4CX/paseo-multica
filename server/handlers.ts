@@ -280,12 +280,14 @@ export function createHandlers() {
   const taskLog = async (
     input: RpcInput<typeof taskLogRpc>,
   ): Promise<RpcOutput<typeof taskLogRpc>> => {
+    const server = await resolveServer(input.serverId);
+    const workspaceId = input.workspaceId === undefined ? server.workspaceId : input.workspaceId;
+    const inflightKey = `${server.id}:${workspaceId ?? ""}:${input.taskId}`;
     // 运行中 messages 可能长轮询：同 task 的并发请求合并为一次上游 fetch，避免占满连接池
-    const existing = logInflight.get(input.taskId);
+    const existing = logInflight.get(inflightKey);
     if (existing) return existing;
     const promise = (async (): Promise<RpcOutput<typeof taskLogRpc>> => {
-      const server = await resolveServer();
-      const result = await requestMultica({ server, method: "GET", path: `/api/tasks/${input.taskId}/messages`, workspaceId: server.workspaceId, allowInternal: server.allowInternal });
+      const result = await requestMultica({ server, method: "GET", path: `/api/tasks/${input.taskId}/messages`, workspaceId, allowInternal: server.allowInternal });
       const data = result.ok ? result.data : null;
       const raw = Array.isArray(data) ? data : data && typeof data === "object" && Array.isArray((data as Record<string, unknown>).messages) ? (data as Record<string, unknown>).messages : [];
       const clip = (v: unknown, n: number) => (typeof v === "string" ? v.slice(0, n) : undefined);
@@ -309,8 +311,8 @@ export function createHandlers() {
       });
       return { messages: messages as Record<string, unknown>[], error: result.ok ? null : result.error ?? "err.steps_read" };
     })();
-    logInflight.set(input.taskId, promise);
-    const clear = () => logInflight.delete(input.taskId);
+    logInflight.set(inflightKey, promise);
+    const clear = () => logInflight.delete(inflightKey);
     promise.then(clear, clear);
     return promise;
   };
@@ -330,15 +332,20 @@ export function createHandlers() {
   // One global outbound cap for comment-count fetches across all RPC calls.
   let commentFetchActive = 0;
   const commentFetchWaiters: Array<() => void> = [];
-  const acquireCommentFetch = () =>
-    commentFetchActive < 4
-      ? (commentFetchActive++, Promise.resolve())
-      : new Promise<void>((resolve) => {
-          commentFetchWaiters.push(() => {
-            commentFetchActive++;
-            resolve();
-          });
-        });
+  const COMMENT_FETCH_WAITERS_MAX = 32;
+  const acquireCommentFetch = (): Promise<boolean> => {
+    if (commentFetchActive < 4) {
+      commentFetchActive++;
+      return Promise.resolve(true);
+    }
+    if (commentFetchWaiters.length >= COMMENT_FETCH_WAITERS_MAX) return Promise.resolve(false);
+    return new Promise<boolean>((resolve) => {
+      commentFetchWaiters.push(() => {
+        commentFetchActive++;
+        resolve(true);
+      });
+    });
+  };
   const releaseCommentFetch = () => {
     commentFetchActive--;
     commentFetchWaiters.shift()?.();
@@ -372,7 +379,11 @@ export function createHandlers() {
       const existing = commentCountInflight.get(key);
       if (existing) return existing;
       const task = (async (): Promise<number | null> => {
-        await acquireCommentFetch();
+        const acquired = await acquireCommentFetch();
+        if (!acquired) {
+          commentCountRetryAt.set(key, Date.now() + COMMENT_COUNT_RETRY_MS);
+          return null;
+        }
         try {
           const result = await requestMultica({
             server,
@@ -424,6 +435,10 @@ export function createHandlers() {
         if (commentCountCache.size > COMMENT_COUNT_CACHE_MAX) {
           const oldest = commentCountCache.keys().next().value;
           if (oldest !== undefined) commentCountCache.delete(oldest);
+        }
+        if (commentCountRetryAt.size > COMMENT_COUNT_CACHE_MAX) {
+          const oldestRetry = commentCountRetryAt.keys().next().value;
+          if (oldestRetry !== undefined) commentCountRetryAt.delete(oldestRetry);
         }
       }),
     );
