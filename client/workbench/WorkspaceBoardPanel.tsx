@@ -285,39 +285,44 @@ function PanelData({
   ensureAutoProjectCache();
   const scopeKey = `${workspaceId}:${ctx.server?.id ?? ""}:${ctx.workspaceId}`;
   const cachedAutoId = autoProjectCache.get(scopeKey) ?? null;
+  const projectsIncomplete =
+    !projectsCurrent || projectsQuery.loading || projectsQuery.loadingMore || projectsQuery.hasMore;
+  const projectsComplete = projectsCurrent && !projectsIncomplete && !projectsError;
   const autoMatch = useMemo(() => matchProject(projects, names), [projects, names]);
   const autoProject = autoMatch.project;
   const cachedProject = cachedAutoId ? (projects.find((project) => project.id === cachedAutoId) ?? null) : null;
   const resolvedProject = useMemo(() => {
-    if (choice === "auto") return autoProject ?? (autoMatch.ambiguous ? null : cachedProject);
+    if (choice === "auto") {
+      if (projectsComplete) return autoMatch.ambiguous ? null : autoProject ?? cachedProject;
+      return null;
+    }
     if (choice === "all") return null;
     return projects.find((project) => project.id === choice) ?? null;
-  }, [choice, autoProject, autoMatch.ambiguous, cachedProject, projects]);
+  }, [choice, projectsComplete, autoMatch.ambiguous, autoProject, cachedProject, projects]);
   useEffect(() => {
-    if (choice === "auto" && projectsCurrent && autoProject) {
+    // Only persist a new auto match after the whole project list is loaded
+    // (both pages and no error), so a later page/ambiguity cannot invalidate it.
+    if (choice === "auto" && projectsComplete && autoProject && !autoMatch.ambiguous) {
       autoProjectCache.set(scopeKey, autoProject.id);
       persistAutoProjectCache();
     }
-  }, [choice, projectsCurrent, autoProject, scopeKey]);
-  const projectsIncomplete =
-    !projectsCurrent || projectsQuery.loading || projectsQuery.loadingMore || projectsQuery.hasMore;
+  }, [choice, projectsComplete, autoProject, autoMatch.ambiguous, scopeKey]);
   const projectsLoading = !ctx.server?.tokenConfigured || projectsIncomplete;
   const explicitChoice = choice !== "auto" && choice !== "all";
-  // Explicit picks start immediately (the id is the filter); auto uses the
-  // persisted match while projects are still loading or paging. Never expose
-  // every workspace issue: block only for an unresolved auto match or a
-  // confirmed-missing explicit id after the full project list has loaded.
-  const cacheUsable = projectsIncomplete || Boolean(projectsError);
-  const effectiveAutoId = autoMatch.ambiguous
-    ? null
-    : (autoProject?.id ?? cachedProject?.id ?? (cacheUsable ? cachedAutoId : null));
+  // While the project list is still loading or failed, an existing confirmed
+  // cache keeps the board usable; without a cache auto waits for the full list.
+  const effectiveAutoId = projectsComplete
+    ? autoMatch.ambiguous
+      ? null
+      : (autoProject?.id ?? cachedProject?.id ?? null)
+    : cachedAutoId;
   const effectiveProjectId =
     explicitChoice ? choice : choice === "auto" ? effectiveAutoId : null;
   const explicitMissing =
-    explicitChoice && projectsCurrent && !projectsIncomplete && !projectsError && !resolvedProject;
+    explicitChoice && projectsComplete && !resolvedProject;
   const projectBlocked =
     choice !== "all" &&
-    (choice === "auto" ? autoMatch.ambiguous || !effectiveAutoId : explicitMissing);
+    (choice === "auto" ? autoMatch.ambiguous && projectsComplete || !effectiveAutoId : explicitMissing);
 
   const creatingRef = useRef(creating);
   creatingRef.current = creating;

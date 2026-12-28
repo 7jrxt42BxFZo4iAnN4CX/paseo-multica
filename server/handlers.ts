@@ -94,8 +94,9 @@ export function createHandlers() {
 
   const bootstrapRun = async (
     input: RpcInput<typeof bootstrapRpc>,
+    resolvedServer?: ResolvedServer,
   ): Promise<RpcOutput<typeof bootstrapRpc>> => {
-    const server = await resolveServer(input.serverId);
+    const server = resolvedServer ?? (await resolveServer(input.serverId));
     const fetchedAt = new Date().toISOString();
     if (!server.token) {
       const view = await readConnections();
@@ -145,18 +146,19 @@ export function createHandlers() {
   const bootstrap = async (
     input: RpcInput<typeof bootstrapRpc>,
   ): Promise<RpcOutput<typeof bootstrapRpc>> => {
-    // Resolve the actual server first so switching the active connection cannot
-    // join an in-flight bootstrap belonging to the previous server.
+    // Resolve the actual server once and reuse it for both the coalescing key
+    // and the bootstrap run, so an active-server switch cannot cross scopes.
+    let resolved: ResolvedServer | undefined;
     let key = input.serverId ?? "active";
     try {
-      const resolved = await resolveServer(input.serverId);
+      resolved = await resolveServer(input.serverId);
       key = `${resolved.id}:${resolved.workspaceId ?? ""}`;
     } catch {
       // let bootstrapRun return the proper error
     }
     const existing = bootstrapInflight.get(key);
     if (existing) return existing;
-    const task = bootstrapRun(input);
+    const task = bootstrapRun(input, resolved);
     bootstrapInflight.set(key, task);
     const cleanup = () => bootstrapInflight.delete(key);
     void task.then(cleanup, cleanup);

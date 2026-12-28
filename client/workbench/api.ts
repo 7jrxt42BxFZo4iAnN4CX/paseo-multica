@@ -77,17 +77,36 @@ export function isDocumentHidden(): boolean {
 
 export type QueryParams = Record<string, string | number | boolean | undefined | null>;
 
+const apiGetInflight = new Map<string, Promise<ApiResponse>>();
+
 export function useApi(): ApiFn {
   const rpc = useRpc(apiRequestRpc) as unknown as ApiFn;
   // RPC 通道异常（如插件重载瞬间 Plugin is not available）转为 ok:false，避免调用方静默失败
   return useCallback(
     async (input: ApiRequestInput): Promise<ApiResponse> => {
-      try {
-        const result = await rpc(input);
-        return { ...result, error: localizeError(result.error) ?? undefined };
-      } catch (cause) {
-        return { ok: false, status: 0, durationMs: 0, error: localizeError(cause instanceof Error ? cause.message : String(cause)) ?? String(cause) };
+      const method = input.method.toUpperCase();
+      const inflightKey =
+        method === "GET"
+          ? `${input.serverId ?? ""}:${input.workspaceId ?? ""}:${input.path}:${JSON.stringify(input.query ?? {})}`
+          : "";
+      if (inflightKey) {
+        const existing = apiGetInflight.get(inflightKey);
+        if (existing) return existing;
       }
+      const task = (async (): Promise<ApiResponse> => {
+        try {
+          const result = await rpc(input);
+          return { ...result, error: localizeError(result.error) ?? undefined };
+        } catch (cause) {
+          return { ok: false, status: 0, durationMs: 0, error: localizeError(cause instanceof Error ? cause.message : String(cause)) ?? String(cause) };
+        }
+      })();
+      if (inflightKey) {
+        apiGetInflight.set(inflightKey, task);
+        const cleanup = () => apiGetInflight.delete(inflightKey);
+        void task.then(cleanup, cleanup);
+      }
+      return task;
     },
     [rpc],
   );
@@ -151,6 +170,7 @@ export function useQuery<T = unknown>(
 
   const scopeSig = `${path ?? ""}|${queryKey}|${serverId ?? ""}|${workspaceId ?? ""}|${enabled}`;
   const scopeRef = useRef(scopeSig);
+  const apiScopeRef = useRef(api);
 
   const run = useCallback(
     async (isManual: boolean, force = false) => {
@@ -211,8 +231,9 @@ export function useQuery<T = unknown>(
     // Invalidate any older in-flight response immediately; clear state only
     // when the scope changed (not for a local invalidate/bump of the same scope).
     seq.current++;
-    const scopeChanged = scopeRef.current !== scopeSig;
+    const scopeChanged = scopeRef.current !== scopeSig || apiScopeRef.current !== api;
     scopeRef.current = scopeSig;
+    apiScopeRef.current = api;
     if (scopeChanged) {
       dataRef.current = null;
       hasLoadedRef.current = false;
@@ -328,13 +349,17 @@ export function usePagedQuery<T = Record<string, unknown>>(
           // Re-fetch the whole loaded range page by page so moved/deleted rows
           // disappear and the next loadMore offset stays server-aligned.
           const previous = itemsRef.current;
-          const prevIds = new Set(previous.map(itemIdOf).filter((id): id is string => Boolean(id)));
+          // Refresh exactly the same number of loaded pages (bounded range).
+          // New rows at the top push old tail rows to the next page, which
+          // loadMore will fetch; deleted/moved rows disappear without reading
+          // the whole collection.
+          const targetPages = Math.max(1, Math.ceil(previous.length / pageSize));
           const collected: T[] = [];
           let lastTotal: number | null = null;
           let lastFullPage = false;
           let errorMsg: string | null = null;
           let offset = 0;
-          for (;;) {
+          for (let page = 0; page < targetPages; page++) {
             const result = await fetchPage(offset, pageSize);
             if (!mounted.current || ticket !== seq.current) return;
             if (!result.ok) {
@@ -350,12 +375,8 @@ export function usePagedQuery<T = Record<string, unknown>>(
             if (Number.isFinite(nextTotal)) lastTotal = nextTotal;
             collected.push(...list);
             lastFullPage = list.length >= pageSize;
-            if (list.length === 0) break;
+            if (list.length < pageSize) break;
             if (lastTotal !== null && offset + list.length >= lastTotal) break;
-            const seenIds = new Set(collected.map(itemIdOf).filter((id): id is string => Boolean(id)));
-            const allPrevFound = prevIds.size === 0 || [...prevIds].every((id) => seenIds.has(id));
-            const needTail = collected.length < previous.length || !allPrevFound;
-            if (list.length < pageSize || !needTail) break;
             offset += pageSize;
           }
           if (errorMsg) {

@@ -18,6 +18,18 @@ import {
 import { asList, isDocumentHidden, useApi, useQuery, type ApiFn } from "./api";
 import type { IssueStatusEntry } from "./model";
 
+// Shared across all mounted panels in the same client: coalesce identical
+// startup RPCs before they hit the Paseo websocket.
+type BootstrapView = {
+  server: ServerView | null;
+  user: RemoteUser | null;
+  workspaces: RemoteWorkspace[];
+  error: string | null;
+  fetchedAt: string;
+};
+let sharedConnectionsInflight: Promise<ConnectionsView> | null = null;
+let sharedBootstrapInflight: Promise<BootstrapView> | null = null;
+
 export type PageKey =
   | "overview"
   | "issues"
@@ -186,7 +198,16 @@ export function WorkbenchProvider({
   const reloadConnections = useCallback(async (silent = false) => {
     const ticket = ++connectionsSeq.current;
     try {
-      const next = await listRpc({});
+      let pending = sharedConnectionsInflight;
+      if (!pending) {
+        pending = listRpc({});
+        sharedConnectionsInflight = pending;
+        const cleanup = () => {
+          if (sharedConnectionsInflight === pending) sharedConnectionsInflight = null;
+        };
+        void pending.then(cleanup, cleanup);
+      }
+      const next = await pending;
       if (alive.current && ticket === connectionsSeq.current) {
         setConnections((prev) => {
           if (!prev) return next;
@@ -210,7 +231,16 @@ export function WorkbenchProvider({
     const ticket = ++bootstrapSeq.current;
     setLoading(true);
     try {
-      const next = await bootstrapRpcFn({});
+      let pending = sharedBootstrapInflight;
+      if (!pending) {
+        pending = bootstrapRpcFn({}) as Promise<BootstrapView>;
+        sharedBootstrapInflight = pending;
+        const cleanup = () => {
+          if (sharedBootstrapInflight === pending) sharedBootstrapInflight = null;
+        };
+        void pending.then(cleanup, cleanup);
+      }
+      const next = await pending;
       if (alive.current && ticket === bootstrapSeq.current) setRemote(next);
     } catch (cause) {
       if (alive.current && ticket === bootstrapSeq.current) {
