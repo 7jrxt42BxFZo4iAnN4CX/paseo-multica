@@ -19,6 +19,12 @@ export interface ApiResponse {
 
 export type ApiFn = (input: ApiRequestInput) => Promise<ApiResponse>;
 
+/** Pause background polling while the document/tab is hidden. */
+export function isDocumentHidden(): boolean {
+  const doc = (globalThis as { document?: { visibilityState?: string } }).document;
+  return doc?.visibilityState === "hidden";
+}
+
 export type QueryParams = Record<string, string | number | boolean | undefined | null>;
 
 export function useApi(): ApiFn {
@@ -143,8 +149,21 @@ export function useQuery<T = unknown>(
 
   useEffect(() => {
     if (!pollMs || !path || !enabled) return;
-    const timer = setInterval(() => void run(false), pollMs);
-    return () => clearInterval(timer);
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const offset = Math.floor(Math.random() * 500);
+    const schedule = (delay: number) => {
+      timer = setTimeout(() => {
+        if (!alive) return;
+        if (!isDocumentHidden()) void run(false);
+        schedule(pollMs + Math.floor(Math.random() * 300));
+      }, delay);
+    };
+    schedule(pollMs + offset);
+    return () => {
+      alive = false;
+      if (timer) clearTimeout(timer);
+    };
   }, [pollMs, path, enabled, run]);
 
   const refresh = useCallback(() => {
@@ -317,8 +336,21 @@ export function usePagedQuery<T = Record<string, unknown>>(
 
   useEffect(() => {
     if (!pollMs || !path || !enabled) return;
-    const timer = setInterval(() => void runRef.current("poll"), pollMs);
-    return () => clearInterval(timer);
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const offset = Math.floor(Math.random() * 700);
+    const schedule = (delay: number) => {
+      timer = setTimeout(() => {
+        if (!alive) return;
+        if (!isDocumentHidden()) void runRef.current("poll");
+        schedule(pollMs + Math.floor(Math.random() * 350));
+      }, delay);
+    };
+    schedule(pollMs + offset);
+    return () => {
+      alive = false;
+      if (timer) clearTimeout(timer);
+    };
   }, [pollMs, path, enabled]);
 
   // 服务端不支持的过滤（如「我的工作」= 我 + 我拥有的智能体）在客户端对已扫描页过滤；

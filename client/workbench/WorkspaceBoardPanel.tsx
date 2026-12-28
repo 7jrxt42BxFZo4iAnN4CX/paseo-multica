@@ -242,6 +242,7 @@ function PanelData({
       pageSize: 200,
       pollMs: 5000,
       autoExhaust: true,
+      enabled: Boolean(ctx.server?.tokenConfigured),
     },
     `panel:projects:${workspaceId}:${ctx.server?.id ?? ""}:${ctx.workspaceId}`,
     "projects",
@@ -254,7 +255,7 @@ function PanelData({
     if (choice === "all") return null;
     return projects.find((project) => project.id === choice) ?? null;
   }, [choice, autoProject, projects]);
-  const projectsLoading = projectsQuery.loading && projects.length === 0;
+  const projectsLoading = !ctx.server?.tokenConfigured || (projectsQuery.loading && projects.length === 0);
   // Never render the unfiltered board while a non-"all" selection is loading,
   // failed or unresolved (missing/ambiguous auto match): that would expose
   // every workspace issue.
@@ -378,15 +379,7 @@ function PanelScaffold({
     injectChrome(ui.c.dark, ui.c.scrollThumb, ui.c.scrollThumbHover);
   }, [ui.c.dark, ui.c.scrollThumb, ui.c.scrollThumbHover]);
 
-  if (ctx.loading) {
-    return (
-      <View style={{ flex: 1, backgroundColor: ui.c.canvas, alignItems: "center", justifyContent: "center" }}>
-        <Loading />
-      </View>
-    );
-  }
-
-  if (!ctx.server || !ctx.server.tokenConfigured) {
+  if (!ctx.loading && (!ctx.server || !ctx.server.tokenConfigured)) {
     return (
       <View style={{ flex: 1, backgroundColor: ui.c.canvas, padding: compact ? 12 : 16 }}>
         <Empty
@@ -499,7 +492,7 @@ function PanelScaffold({
       ) : null}
 
       <View style={{ flex: 1, minHeight: 0 }}>
-        {projectBlocked ? (
+        {!ctx.server?.tokenConfigured || projectBlocked ? (
           <View style={{ flex: 1, padding: 12, gap: 10, justifyContent: projectsLoading ? "center" : "flex-start" }}>
             {projectsLoading ? (
               <Loading />

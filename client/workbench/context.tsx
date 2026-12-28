@@ -15,7 +15,7 @@ import {
   type ServerView,
   type UiDensity,
 } from "../../shared/contracts";
-import { asList, useApi, useQuery, type ApiFn } from "./api";
+import { asList, isDocumentHidden, useApi, useQuery, type ApiFn } from "./api";
 import type { IssueStatusEntry } from "./model";
 
 export type PageKey =
@@ -227,17 +227,32 @@ export function WorkbenchProvider({
   }, [bootstrapRpcFn]);
 
   useEffect(() => {
-    void (async () => {
-      await reloadConnections();
-      await reloadBootstrap();
-    })();
+    // Load connections and bootstrap in parallel: the panel can start rendering
+    // as soon as the local connections list arrives, without waiting for the
+    // network bootstrap probe.
+    void reloadConnections();
+    void reloadBootstrap();
   }, [reloadConnections, reloadBootstrap]);
 
   // Preferences are stored daemon-side; poll so toggles (or a manual edit + plugin
-  // reload) reach already-mounted panels without reopening them.
+  // reload) reach already-mounted panels without reopening them. Skip hidden tabs
+  // and stagger multiple panels to avoid a synchronized RPC burst.
   useEffect(() => {
-    const timer = setInterval(() => void reloadConnections(true), 3000);
-    return () => clearInterval(timer);
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const offset = Math.floor(Math.random() * 600);
+    const schedule = (delay: number) => {
+      timer = setTimeout(() => {
+        if (!alive) return;
+        if (!isDocumentHidden()) void reloadConnections(true);
+        schedule(4000 + Math.floor(Math.random() * 400));
+      }, delay);
+    };
+    schedule(3500 + offset);
+    return () => {
+      alive = false;
+      if (timer) clearTimeout(timer);
+    };
   }, [reloadConnections]);
 
   // The polled connection view is the source of truth for the active server and

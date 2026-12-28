@@ -2,6 +2,7 @@ import { useRpc } from "@getpaseo/plugin/client";
 import { useEffect, useRef, useState } from "react";
 import { issueCommentCountsRpc } from "../../shared/contracts";
 import { useWorkbench } from "./context";
+import { isDocumentHidden } from "./api";
 
 export function seenCommentKey(serverId: string | undefined, workspaceId: string | undefined, issueId: string): string {
   return `${serverId ?? ""}:${workspaceId ?? ""}:${issueId}`;
@@ -61,6 +62,14 @@ function chunk<T>(items: T[], size: number): T[][] {
   return out;
 }
 
+// Shared across hook instances (columns, split panels, detail) so identical ids
+// are not refetched within the daemon TTL window.
+const countCache = new Map<string, { count: number; at: number }>();
+const COUNT_CACHE_TTL_MS = 4500;
+const countsInflight = new Map<string, Promise<Record<string, number>>>();
+const cacheKey = (serverId: string | undefined, workspaceId: string | undefined, issueId: string) =>
+  `${serverId ?? ""}:${workspaceId ?? ""}:${issueId}`;
+
 /** Fetch comment counts for a set of issues (daemon caches per issue briefly). */
 export function useCommentCounts(issueIds: string[], version: number | string): Record<string, number> {
   const fetchCounts = useRpc(issueCommentCountsRpc);
@@ -83,15 +92,35 @@ export function useCommentCounts(issueIds: string[], version: number | string): 
       if (inFlight) return;
       inFlight = true;
       const ids = key.split(",");
+      const now = Date.now();
+      const stale: string[] = [];
       const merged: Record<string, number> = {};
+      for (const id of ids) {
+        const cached = countCache.get(cacheKey(serverId, workspaceId, id));
+        if (cached && now - cached.at < COUNT_CACHE_TTL_MS) merged[id] = cached.count;
+        else stale.push(id);
+      }
       try {
-        for (const part of chunk(ids, 200)) {
-          const result = await fetchRef.current({
-            issueIds: part,
-            serverId,
-            workspaceId: workspaceId || undefined,
-          });
-          Object.assign(merged, result.counts ?? {});
+        for (const part of chunk(stale, 200)) {
+          const requestKey = `${serverId ?? ""}:${workspaceId ?? ""}:${part.join(",")}`;
+          let pending = countsInflight.get(requestKey);
+          if (!pending) {
+            pending = fetchRef.current({
+              issueIds: part,
+              serverId,
+              workspaceId: workspaceId || undefined,
+            }).then((result) => ({ ...(result.counts ?? {}) }));
+            countsInflight.set(requestKey, pending);
+            void pending.finally(() => countsInflight.delete(requestKey));
+          }
+          const got = await pending;
+          const stamp = Date.now();
+          for (const id of part) {
+            if (typeof got[id] === "number") {
+              merged[id] = got[id];
+              countCache.set(cacheKey(serverId, workspaceId, id), { count: got[id], at: stamp });
+            }
+          }
         }
         if (!alive) return;
         setCounts((prev) => {
@@ -107,10 +136,19 @@ export function useCommentCounts(issueIds: string[], version: number | string): 
       }
     };
     void load();
-    const timer = setInterval(() => void load(), 4000);
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const offset = Math.floor(Math.random() * 600);
+    const schedule = (delay: number) => {
+      timer = setTimeout(() => {
+        if (!alive) return;
+        if (!isDocumentHidden()) void load();
+        schedule(4000 + Math.floor(Math.random() * 400));
+      }, delay);
+    };
+    schedule(4000 + offset);
     return () => {
       alive = false;
-      clearInterval(timer);
+      if (timer) clearTimeout(timer);
     };
   }, [key, version, serverId, workspaceId]);
 

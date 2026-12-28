@@ -4,7 +4,7 @@ import { useRpc } from "@getpaseo/plugin/client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View, type TextStyle } from "react-native";
 import { issueInsightsRpc, taskLogRpc } from "../../shared/contracts";
-import { asList, useQuery, type ApiFn } from "./api";
+import { asList, isDocumentHidden, useQuery, type ApiFn } from "./api";
 import { Avatar, IconBtn, Tag, type Ui } from "./bits";
 import { displayMentions, relTime, type Agent, type Comment, type IssueStatusEntry } from "./model";
 import { useWorkbench } from "./context";
@@ -351,10 +351,18 @@ export function useIssueInsights(
       }
     };
     void load();
-    const timer = setInterval(() => void load(), 4000);
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const schedule = (delay: number) => {
+      timer = setTimeout(() => {
+        if (!alive) return;
+        if (!isDocumentHidden()) void load();
+        schedule(4000 + Math.floor(Math.random() * 400));
+      }, delay);
+    };
+    schedule(4000 + Math.floor(Math.random() * 600));
     return () => {
       alive = false;
-      clearInterval(timer);
+      if (timer) clearTimeout(timer);
     };
   }, [issueId, serverId, workspaceId, bump, tick, ready]);
 
