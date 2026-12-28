@@ -274,11 +274,18 @@ export function createHandlers() {
     const workspaceId = input.workspaceId === undefined ? server.workspaceId : input.workspaceId;
     type Part = { ok: boolean; data: unknown };
     const call = async (path: string): Promise<Part> => {
-      const timeout = new Promise<Part>((resolve) => setTimeout(() => resolve({ ok: false, data: null }), 12000));
+      let timer: ReturnType<typeof setTimeout> | null = null;
+      const timeout = new Promise<Part>((resolve) => {
+        timer = setTimeout(() => resolve({ ok: false, data: null }), 12000);
+      });
       const fetch = requestMultica({ server, method: "GET", path, workspaceId, allowInternal: server.allowInternal, timeoutMs: 12000 })
         .then((r): Part => (r.ok ? { ok: true, data: r.data } : { ok: false, data: null }))
         .catch((): Part => ({ ok: false, data: null }));
-      return Promise.race([fetch, timeout]);
+      try {
+        return await Promise.race([fetch, timeout]);
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
     };
     const [runsPart, usagePart, timelinePart, commentsPart] = await Promise.all([
       call(`/api/issues/${input.issueId}/task-runs?limit=200`),

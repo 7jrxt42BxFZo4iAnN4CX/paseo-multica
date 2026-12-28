@@ -299,22 +299,22 @@ function PanelData({
       persistAutoProjectCache();
     }
   }, [choice, projectsCurrent, autoProject, scopeKey]);
-  const projectsLoading =
-    !ctx.server?.tokenConfigured ||
-    !projectsCurrent ||
-    (projectsQuery.loading && projects.length === 0);
+  const projectsIncomplete =
+    !projectsCurrent || projectsQuery.loading || projectsQuery.loadingMore || projectsQuery.hasMore;
+  const projectsLoading = !ctx.server?.tokenConfigured || projectsIncomplete;
   const explicitChoice = choice !== "auto" && choice !== "all";
   // Explicit picks start immediately (the id is the filter); auto uses the
-  // persisted match while projects refresh. Never expose every workspace issue:
-  // block only for an unresolved auto match or a confirmed-missing explicit id.
-  const cacheUsable = !projectsCurrent || projectsLoading || Boolean(projectsError);
+  // persisted match while projects are still loading or paging. Never expose
+  // every workspace issue: block only for an unresolved auto match or a
+  // confirmed-missing explicit id after the full project list has loaded.
+  const cacheUsable = projectsIncomplete || Boolean(projectsError);
   const effectiveAutoId = autoMatch.ambiguous
     ? null
     : (autoProject?.id ?? cachedProject?.id ?? (cacheUsable ? cachedAutoId : null));
   const effectiveProjectId =
     explicitChoice ? choice : choice === "auto" ? effectiveAutoId : null;
   const explicitMissing =
-    explicitChoice && projectsCurrent && !projectsLoading && !projectsError && !resolvedProject;
+    explicitChoice && projectsCurrent && !projectsIncomplete && !projectsError && !resolvedProject;
   const projectBlocked =
     choice !== "all" &&
     (choice === "auto" ? autoMatch.ambiguous || !effectiveAutoId : explicitMissing);

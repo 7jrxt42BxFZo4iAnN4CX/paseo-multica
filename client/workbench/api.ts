@@ -334,7 +334,6 @@ export function usePagedQuery<T = Record<string, unknown>>(
           let lastFullPage = false;
           let errorMsg: string | null = null;
           let offset = 0;
-          let extraPages = 0;
           for (;;) {
             const result = await fetchPage(offset, pageSize);
             if (!mounted.current || ticket !== seq.current) return;
@@ -355,9 +354,8 @@ export function usePagedQuery<T = Record<string, unknown>>(
             if (lastTotal !== null && offset + list.length >= lastTotal) break;
             const seenIds = new Set(collected.map(itemIdOf).filter((id): id is string => Boolean(id)));
             const allPrevFound = prevIds.size === 0 || [...prevIds].every((id) => seenIds.has(id));
-            const needTail = collected.length < previous.length || (!allPrevFound && extraPages < 2);
+            const needTail = collected.length < previous.length || !allPrevFound;
             if (list.length < pageSize || !needTail) break;
-            if (!allPrevFound && collected.length >= previous.length) extraPages++;
             offset += pageSize;
           }
           if (errorMsg) {
@@ -421,7 +419,7 @@ export function usePagedQuery<T = Record<string, unknown>>(
         // Use the latest run closure so the deferred reset uses the new query/path.
         if (pendingReset.current) {
           pendingReset.current = false;
-          void runRef.current("reset");
+          if (mounted.current) void runRef.current("reset");
         } else if (mounted.current && ticket === seq.current) {
           setLoading(false);
           setLoadingMore(false);
@@ -440,6 +438,7 @@ export function usePagedQuery<T = Record<string, unknown>>(
     if (!path || !enabled) {
       setLoading(false);
       setRawItems([]);
+      itemsRef.current = [];
       setTotal(0);
       setError(null);
       return;
