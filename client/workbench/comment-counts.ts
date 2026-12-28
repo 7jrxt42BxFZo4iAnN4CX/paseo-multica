@@ -91,12 +91,16 @@ export function useCommentCounts(issueIds: string[], version: number | string): 
   const key = [...new Set(issueIds)].sort().join(",");
   const [counts, setCounts] = useState<Record<string, number>>({});
   const scopeRef = useRef("");
+  const countsScopeRef = useRef("");
   const scopeSig = `${serverId ?? ""}:${workspaceId ?? ""}:${String(version)}`;
 
   useEffect(() => {
     const scopeChanged = scopeRef.current !== scopeSig;
     scopeRef.current = scopeSig;
-    if (scopeChanged) setCounts({});
+    if (scopeChanged) {
+      countsScopeRef.current = scopeSig;
+      setCounts({});
+    }
     if (!key) {
       setCounts((prev) => (Object.keys(prev).length === 0 ? prev : {}));
       return;
@@ -147,6 +151,7 @@ export function useCommentCounts(issueIds: string[], version: number | string): 
           }
         }
         if (!alive) return;
+        countsScopeRef.current = scopeSig;
         setCounts((prev) => {
           const prevKeys = Object.keys(prev);
           const nextKeys = Object.keys(merged);
@@ -176,5 +181,5 @@ export function useCommentCounts(issueIds: string[], version: number | string): 
     };
   }, [key, scopeSig, version, serverId, workspaceId]);
 
-  return counts;
+  return countsScopeRef.current === scopeSig ? counts : {};
 }

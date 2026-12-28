@@ -97,7 +97,7 @@ export function useApi(): ApiFn {
       const method = input.method.toUpperCase();
       const inflightKey =
         method === "GET"
-          ? `${input.serverId ?? ""}:${input.workspaceId ?? ""}:${input.path}:${JSON.stringify(input.query ?? {})}`
+          ? `${apiIdOf(rpc)}:${input.serverId ?? ""}:${input.workspaceId ?? ""}:${input.path}:${JSON.stringify(input.query ?? {})}`
           : "";
       if (inflightKey) {
         const existing = apiGetInflight.get(inflightKey);
@@ -421,14 +421,8 @@ export function usePagedQuery<T = Record<string, unknown>>(
             if (lastTotal !== null && offset + list.length >= lastTotal) break;
             offset += pageSize;
           }
-          if (errorMsg) {
-            setError(errorMsg);
-            setResultKey(key ?? null);
-            if (pagedScopeLiveRef.current === ticketScope) setResultScope(ticketScope);
-          } else {
-            let fresh = dedupeItemsById(collected);
-            // If new rows pushed the head, recover previously loaded rows that
-            // fell just past the loaded page boundary with one bounded extra page.
+          if (!errorMsg) {
+            let merged = dedupeItemsById(collected);
             const headChanged =
               previous.length > 0 &&
               collected.length > 0 &&
@@ -436,35 +430,50 @@ export function usePagedQuery<T = Record<string, unknown>>(
             if (headChanged && lastFullPage && (lastTotal === null || collected.length < lastTotal)) {
               const extra = await fetchPage(collected.length, pageSize);
               if (!mounted.current || ticket !== seq.current) return;
-              if (extra.ok) {
+              if (!extra.ok) {
+                errorMsg = extra.error ?? t("api.1", { a: extra.status });
+              } else {
                 const extraList = asList<T>(extra.data, ...keysRef.current);
-                const headIds = new Set(fresh.map(itemIdOf).filter((id): id is string => Boolean(id)));
+                const headIds = new Set(merged.map(itemIdOf).filter((id): id is string => Boolean(id)));
                 const recovered = extraList.filter((item) => {
                   const id = itemIdOf(item);
                   if (id === null) return false;
                   return prevIds.has(id) && !headIds.has(id);
                 });
-                if (recovered.length > 0) fresh = dedupeItemsById([...fresh, ...recovered]);
+                if (recovered.length > 0) merged = dedupeItemsById([...merged, ...recovered]);
               }
             }
-            nextOffsetRef.current = collected.length;
-            const same = sameRows(itemsRef.current, fresh);
-            if (!same) {
-              itemsRef.current = fresh;
-              setRawItems(fresh);
+            if (errorMsg) {
+              // Keep previous rows/offset when the recovery page failed so the
+              // next poll can retry instead of truncating the loaded list.
+              setError(errorMsg);
+              setResultKey(key ?? null);
+              if (pagedScopeLiveRef.current === ticketScope) setResultScope(ticketScope);
+            } else {
+              const fresh = merged;
+              nextOffsetRef.current = collected.length;
+              const same = sameRows(itemsRef.current, fresh);
+              if (!same) {
+                itemsRef.current = fresh;
+                setRawItems(fresh);
+              }
+              const nextTotal = lastTotal ?? fresh.length + (lastFullPage ? 1 : 0);
+              setTotal((prev) => (prev === nextTotal ? prev : nextTotal));
+              setError(null);
+              setResultKey(key ?? null);
+              if (pagedScopeLiveRef.current === ticketScope) setResultScope(ticketScope);
+              if (autoExhaust && lastFullPage && fresh.length > 0 && fresh.length < nextTotal) {
+                if (exhaustTimerRef.current) clearTimeout(exhaustTimerRef.current);
+                const startedTicket = ticket;
+                exhaustTimerRef.current = setTimeout(() => {
+                  if (mounted.current && seq.current === startedTicket) void runRef.current("more");
+                }, 0);
+              }
             }
-            const nextTotal = lastTotal ?? fresh.length + (lastFullPage ? 1 : 0);
-            setTotal((prev) => (prev === nextTotal ? prev : nextTotal));
-            setError(null);
+          } else {
+            setError(errorMsg);
             setResultKey(key ?? null);
             if (pagedScopeLiveRef.current === ticketScope) setResultScope(ticketScope);
-            if (autoExhaust && lastFullPage && fresh.length < nextTotal) {
-              if (exhaustTimerRef.current) clearTimeout(exhaustTimerRef.current);
-              const startedTicket = ticket;
-              exhaustTimerRef.current = setTimeout(() => {
-                if (mounted.current && seq.current === startedTicket) void runRef.current("more");
-              }, 0);
-            }
           }
         } else {
           const result = await fetchPage(mode === "more" ? nextOffsetRef.current : 0, pageSize);
@@ -476,7 +485,9 @@ export function usePagedQuery<T = Record<string, unknown>>(
                 ? (result.data as Record<string, unknown>)
                 : {};
             const nextTotal = Number(envelope.total ?? NaN);
+            const prevUnique = itemsRef.current.length;
             const merged = mode === "more" ? dedupeItemsById([...itemsRef.current, ...list]) : dedupeItemsById(list);
+            const progressed = mode !== "more" || merged.length > prevUnique;
             nextOffsetRef.current = mode === "more" ? nextOffsetRef.current + list.length : list.length;
             const same = sameRows(itemsRef.current, merged);
             if (!same) {
@@ -491,7 +502,7 @@ export function usePagedQuery<T = Record<string, unknown>>(
             setResultKey(key ?? null);
             if (pagedScopeLiveRef.current === ticketScope) setResultScope(ticketScope);
             // 计数场景：服务端无 OR 过滤时自动扫完全部页，得到完整客户端过滤计数
-            if (autoExhaust && list.length > 0 && merged.length < serverTotal) {
+            if (autoExhaust && list.length > 0 && progressed && merged.length < serverTotal) {
               if (exhaustTimerRef.current) clearTimeout(exhaustTimerRef.current);
               const startedTicket = ticket;
               exhaustTimerRef.current = setTimeout(() => {

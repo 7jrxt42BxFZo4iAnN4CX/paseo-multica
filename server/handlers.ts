@@ -148,14 +148,15 @@ export function createHandlers() {
   ): Promise<RpcOutput<typeof bootstrapRpc>> => {
     // Resolve the actual server once and reuse it for both the coalescing key
     // and the bootstrap run, so an active-server switch cannot cross scopes.
-    let resolved: ResolvedServer | undefined;
-    let key = input.serverId ?? "active";
+    let resolved: ResolvedServer;
     try {
       resolved = await resolveServer(input.serverId);
-      key = `${resolved.id}:${resolved.workspaceId ?? ""}`;
     } catch {
-      // let bootstrapRun return the proper error
+      // Do not coalesce under a fallback key: let bootstrapRun return the
+      // original resolution error for this exact call.
+      return bootstrapRun(input);
     }
+    const key = `${resolved.id}:${resolved.workspaceId ?? ""}`;
     const existing = bootstrapInflight.get(key);
     if (existing) return existing;
     const task = bootstrapRun(input, resolved);
