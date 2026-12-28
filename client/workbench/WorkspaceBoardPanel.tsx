@@ -26,6 +26,34 @@ const PANEL_ID = "multica-board";
 // Remember the last successful auto-match per Paseo/Multica scope so reopening
 // or splitting the panel can render the board immediately while projects refresh.
 const autoProjectCache = new Map<string, string>();
+const AUTO_CACHE_KEY = "multica.autoProjects.v1";
+let autoCacheLoaded = false;
+const ensureAutoProjectCache = () => {
+  if (autoCacheLoaded) return;
+  autoCacheLoaded = true;
+  try {
+    const store = (globalThis as { localStorage?: { getItem(k: string): string | null; setItem(k: string, v: string): void } }).localStorage;
+    const raw = store?.getItem(AUTO_CACHE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Record<string, unknown>;
+      for (const [key, value] of Object.entries(parsed)) {
+        if (typeof value === "string") autoProjectCache.set(key, value);
+      }
+    }
+  } catch {
+    // storage unavailable: in-memory cache still works for this session
+  }
+};
+const persistAutoProjectCache = () => {
+  try {
+    const store = (globalThis as { localStorage?: { getItem(k: string): string | null; setItem(k: string, v: string): void } }).localStorage;
+    if (!store) return;
+    const entries = [...autoProjectCache.entries()].slice(-200);
+    store.setItem(AUTO_CACHE_KEY, JSON.stringify(Object.fromEntries(entries)));
+  } catch {
+    // storage unavailable
+  }
+};
 
 type ProjectChoice = "auto" | "all" | string;
 
@@ -250,7 +278,11 @@ function PanelData({
     `panel:projects:${workspaceId}:${ctx.server?.id ?? ""}:${ctx.workspaceId}`,
     "projects",
   );
-  const projects = projectsQuery.items;
+  const projectsKey = `panel:projects:${workspaceId}:${ctx.server?.id ?? ""}:${ctx.workspaceId}`;
+  const projectsCurrent = projectsQuery.resultKey === projectsKey;
+  const projects = projectsCurrent ? projectsQuery.items : [];
+  const projectsError = projectsCurrent ? projectsQuery.error : null;
+  ensureAutoProjectCache();
   const scopeKey = `${workspaceId}:${ctx.server?.id ?? ""}:${ctx.workspaceId}`;
   const cachedAutoId = autoProjectCache.get(scopeKey) ?? null;
   const autoMatch = useMemo(() => matchProject(projects, names), [projects, names]);
@@ -262,28 +294,30 @@ function PanelData({
     return projects.find((project) => project.id === choice) ?? null;
   }, [choice, autoProject, autoMatch.ambiguous, cachedProject, projects]);
   useEffect(() => {
-    if (choice === "auto" && autoProject) autoProjectCache.set(scopeKey, autoProject.id);
-  }, [choice, autoProject, scopeKey]);
-  const projectsLoading = !ctx.server?.tokenConfigured || (projectsQuery.loading && projects.length === 0);
+    if (choice === "auto" && projectsCurrent && autoProject) {
+      autoProjectCache.set(scopeKey, autoProject.id);
+      persistAutoProjectCache();
+    }
+  }, [choice, projectsCurrent, autoProject, scopeKey]);
+  const projectsLoading =
+    !ctx.server?.tokenConfigured ||
+    !projectsCurrent ||
+    (projectsQuery.loading && projects.length === 0);
   const explicitChoice = choice !== "auto" && choice !== "all";
-  // Explicit picks can start immediately (the id is the filter); auto uses the
-  // last cached match while projects refresh. Block only when the scope is truly
-  // unresolved so every workspace issue is never shown by accident.
-  const effectiveProjectId = explicitChoice
-    ? choice
-    : choice === "auto"
-      ? autoMatch.ambiguous
-        ? null
-        : (autoProject?.id ?? resolvedProject?.id ?? (projectsLoading ? cachedAutoId : null))
-      : null;
-  const explicitMissing = explicitChoice && !projectsLoading && !projectsQuery.error && !resolvedProject;
+  // Explicit picks start immediately (the id is the filter); auto uses the
+  // persisted match while projects refresh. Never expose every workspace issue:
+  // block only for an unresolved auto match or a confirmed-missing explicit id.
+  const cacheUsable = !projectsCurrent || projectsLoading || Boolean(projectsError);
+  const effectiveAutoId = autoMatch.ambiguous
+    ? null
+    : (autoProject?.id ?? cachedProject?.id ?? (cacheUsable ? cachedAutoId : null));
+  const effectiveProjectId =
+    explicitChoice ? choice : choice === "auto" ? effectiveAutoId : null;
+  const explicitMissing =
+    explicitChoice && projectsCurrent && !projectsLoading && !projectsError && !resolvedProject;
   const projectBlocked =
     choice !== "all" &&
-    (Boolean(projectsQuery.error) ||
-      autoMatch.ambiguous ||
-      !effectiveProjectId ||
-      explicitMissing ||
-      (choice === "auto" && !projectsLoading && !effectiveProjectId));
+    (choice === "auto" ? autoMatch.ambiguous || !effectiveAutoId : explicitMissing);
 
   const creatingRef = useRef(creating);
   creatingRef.current = creating;
@@ -330,7 +364,7 @@ function PanelData({
       notice={notice}
       projects={projects}
       projectsLoading={projectsLoading}
-      projectsError={projectsQuery.error}
+      projectsError={projectsError}
       choice={choice}
       resolvedProject={resolvedProject}
       autoProject={autoProject}

@@ -142,10 +142,18 @@ export function createHandlers() {
   };
 
   const bootstrapInflight = new Map<string, Promise<RpcOutput<typeof bootstrapRpc>>>();
-  const bootstrap = (
+  const bootstrap = async (
     input: RpcInput<typeof bootstrapRpc>,
   ): Promise<RpcOutput<typeof bootstrapRpc>> => {
-    const key = input.serverId ?? "active";
+    // Resolve the actual server first so switching the active connection cannot
+    // join an in-flight bootstrap belonging to the previous server.
+    let key = input.serverId ?? "active";
+    try {
+      const resolved = await resolveServer(input.serverId);
+      key = `${resolved.id}:${resolved.workspaceId ?? ""}`;
+    } catch {
+      // let bootstrapRun return the proper error
+    }
     const existing = bootstrapInflight.get(key);
     if (existing) return existing;
     const task = bootstrapRun(input);
@@ -247,9 +255,17 @@ export function createHandlers() {
     input: RpcInput<typeof connectionsActivateRpc>,
   ): Promise<RpcOutput<typeof connectionsActivateRpc>> => activateConnection(input.id);
 
-  const listHandler = async (
+  let listInflight: Promise<RpcOutput<typeof connectionsListRpc>> | null = null;
+  const listHandler = (
     _input: RpcInput<typeof connectionsListRpc>,
-  ): Promise<RpcOutput<typeof connectionsListRpc>> => list();
+  ): Promise<RpcOutput<typeof connectionsListRpc>> => {
+    if (listInflight) return listInflight;
+    const task = list().finally(() => {
+      if (listInflight === task) listInflight = null;
+    });
+    listInflight = task;
+    return task;
+  };
 
   const issueInsights = async (
     input: RpcInput<typeof issueInsightsRpc>,

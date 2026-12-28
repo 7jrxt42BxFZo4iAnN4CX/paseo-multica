@@ -149,9 +149,12 @@ export function useQuery<T = unknown>(
     };
   }, []);
 
+  const scopeSig = `${path ?? ""}|${queryKey}|${serverId ?? ""}|${workspaceId ?? ""}|${enabled}`;
+  const scopeRef = useRef(scopeSig);
+
   const run = useCallback(
     async (isManual: boolean, force = false) => {
-      if (!path || !enabled) return;
+      if (!mounted.current || !path || !enabled) return;
       // 慢接口（如运行中 messages 长轮询）时跳过本轮自动轮询，避免请求堆积堵死 RPC 通道
       if (inFlight.current) {
         if (isManual || force) pendingReset.current = true;
@@ -205,16 +208,28 @@ export function useQuery<T = unknown>(
   runRef.current = run;
 
   useEffect(() => {
+    // Invalidate any older in-flight response immediately; clear state only
+    // when the scope changed (not for a local invalidate/bump of the same scope).
+    seq.current++;
+    const scopeChanged = scopeRef.current !== scopeSig;
+    scopeRef.current = scopeSig;
+    if (scopeChanged) {
+      dataRef.current = null;
+      hasLoadedRef.current = false;
+      setData(null);
+      setError(null);
+      setStatus(null);
+      setRefreshing(false);
+    }
     if (!path || !enabled) {
+      pendingReset.current = false;
       setLoading(false);
       return;
     }
-    // Invalidate any older in-flight response immediately; the latest run
-    // closure is started (or queued) for the new key/scope.
-    seq.current++;
+    if (scopeChanged) setLoading(true);
     void run(manualRefresh.current, true);
     manualRefresh.current = false;
-  }, [run, key]);
+  }, [run, key, scopeSig]);
 
   useEffect(() => {
     if (!pollMs || !path || !enabled) return;
@@ -245,6 +260,7 @@ export function useQuery<T = unknown>(
 
 export interface PagedResult<T> {
   items: T[];
+  resultKey: string | null;
   total: number;
   loading: boolean;
   loadingMore: boolean;
@@ -268,6 +284,7 @@ export function usePagedQuery<T = Record<string, unknown>>(
   const keysRef = useRef(listKeys);
   keysRef.current = listKeys;
   const [rawItems, setRawItems] = useState<T[]>([]);
+  const [resultKey, setResultKey] = useState<string | null>(null);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(Boolean(path) && enabled);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -345,9 +362,10 @@ export function usePagedQuery<T = Record<string, unknown>>(
           }
           if (errorMsg) {
             setError(errorMsg);
+            setResultKey(key ?? null);
           } else {
             const fresh = dedupeItemsById(collected);
-            nextOffsetRef.current = fresh.length;
+            nextOffsetRef.current = collected.length;
             const same = sameRows(itemsRef.current, fresh);
             if (!same) {
               itemsRef.current = fresh;
@@ -356,6 +374,7 @@ export function usePagedQuery<T = Record<string, unknown>>(
             const nextTotal = lastTotal ?? fresh.length + (lastFullPage ? 1 : 0);
             setTotal((prev) => (prev === nextTotal ? prev : nextTotal));
             setError(null);
+            setResultKey(key ?? null);
           }
         } else {
           const result = await fetchPage(mode === "more" ? nextOffsetRef.current : 0, pageSize);
@@ -379,18 +398,23 @@ export function usePagedQuery<T = Record<string, unknown>>(
               : merged.length + (list.length >= pageSize ? 1 : 0);
             setTotal((prev) => (prev === serverTotal ? prev : serverTotal));
             setError(null);
+            setResultKey(key ?? null);
             // 计数场景：服务端无 OR 过滤时自动扫完全部页，得到完整客户端过滤计数
-            if (autoExhaust && merged.length < serverTotal) {
+            if (autoExhaust && list.length > 0 && merged.length < serverTotal) {
               setTimeout(() => {
                 if (mounted.current) void runRef.current("more");
               }, 0);
             }
           } else {
             setError(result.error ?? t("api.1", { a: result.status }));
+            setResultKey(key ?? null);
           }
         }
       } catch (cause) {
-        if (mounted.current && ticket === seq.current) setError(cause instanceof Error ? cause.message : String(cause));
+        if (mounted.current && ticket === seq.current) {
+          setError(cause instanceof Error ? cause.message : String(cause));
+          setResultKey(key ?? null);
+        }
       } finally {
         inFlight.current = false;
         // 视图/查询在请求在途时变化：旧响应已作废，落地后立即补发重置请求，避免残留旧列表。
@@ -412,8 +436,12 @@ export function usePagedQuery<T = Record<string, unknown>>(
     seq.current++;
     pendingReset.current = false;
     nextOffsetRef.current = 0;
+    setResultKey(null);
     if (!path || !enabled) {
       setLoading(false);
+      setRawItems([]);
+      setTotal(0);
+      setError(null);
       return;
     }
     setRawItems([]);
@@ -469,7 +497,7 @@ export function usePagedQuery<T = Record<string, unknown>>(
     }
   }, [run]);
 
-  return { items, total: filter ? items.length : total, loading, loadingMore, error, hasMore, loadMore, refresh };
+  return { items, resultKey, total: filter ? items.length : total, loading, loadingMore, error, hasMore, loadMore, refresh };
 }
 
 export interface RuntimeModel {
