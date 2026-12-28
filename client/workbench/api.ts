@@ -423,18 +423,15 @@ export function usePagedQuery<T = Record<string, unknown>>(
           }
           if (!errorMsg) {
             let merged = dedupeItemsById(collected);
-            const headChanged =
-              previous.length > 0 &&
-              collected.length > 0 &&
-              itemIdOf(previous[0]) !== itemIdOf(collected[0]);
-            if (headChanged && lastFullPage && (lastTotal === null || collected.length < lastTotal)) {
+            const headIds = new Set(merged.map(itemIdOf).filter((id): id is string => Boolean(id)));
+            const missingPrev = [...prevIds].some((id) => !headIds.has(id));
+            if (missingPrev && lastFullPage && (lastTotal === null || collected.length < lastTotal)) {
               const extra = await fetchPage(collected.length, pageSize);
               if (!mounted.current || ticket !== seq.current) return;
               if (!extra.ok) {
                 errorMsg = extra.error ?? t("api.1", { a: extra.status });
               } else {
                 const extraList = asList<T>(extra.data, ...keysRef.current);
-                const headIds = new Set(merged.map(itemIdOf).filter((id): id is string => Boolean(id)));
                 const recovered = extraList.filter((item) => {
                   const id = itemIdOf(item);
                   if (id === null) return false;
