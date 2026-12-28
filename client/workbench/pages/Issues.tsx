@@ -5,7 +5,7 @@ import { ActivityIndicator, PanResponder, Platform, Pressable, ScrollView, Style
 import { Avatar, Btn, Empty, ErrorNote, LoadingRow, LoadMore, nearBottom, useUi, type Ui } from "../bits";
 import { asList, asRecord, num, str, usePagedQuery, useQuery } from "../api";
 import { useWorkbench } from "../context";
-import { issueCategory, issueStatusEntry, priorityMeta, relTime, statusIcon, statusLabel, type Agent, type Issue, type IssueStatusEntry, type Project, type Workflow } from "../model";
+import { issueCategory, issueStatusEntry, pickTextColor, priorityMeta, relTime, statusIcon, statusLabel, type Agent, type Issue, type IssueStatusEntry, type Project, type Workflow } from "../model";
 import { IssueRow } from "../parts";
 import { WORK_VIEWS } from "../Nav";
 import { useWorkingAgents, type WorkingAgent } from "../Execution";
@@ -828,6 +828,32 @@ function IssueCard({
       >
         {issue.title}
       </Text>
+      {issue.labels && issue.labels.length > 0 ? (
+        <View style={[ui.s.row, { gap: 4, flexWrap: "wrap", marginTop: dk ? 4 : 6 }]}>
+          {issue.labels.map((label) => {
+            const bg = label.color || ui.c.fill;
+            const ink = label.color ? pickTextColor(label.color) : ui.c.fg;
+            return (
+              <View
+                key={label.id}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  paddingHorizontal: 6,
+                  paddingVertical: 1,
+                  borderRadius: 5,
+                  backgroundColor: bg,
+                  maxWidth: "100%",
+                }}
+              >
+                <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: "500", color: ink }}>
+                  {label.name}
+                </Text>
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
       {project && !hideCardProject ? (
         <View style={[ui.s.row, { gap: 4, alignSelf: "flex-start", marginTop: 6 }]}>
           <Icon name="FolderKanban" size={11} color={ui.c.muted} />
