@@ -94,9 +94,8 @@ export function createHandlers() {
 
   const bootstrapRun = async (
     input: RpcInput<typeof bootstrapRpc>,
-    resolvedServer?: ResolvedServer,
+    server: ResolvedServer,
   ): Promise<RpcOutput<typeof bootstrapRpc>> => {
-    const server = resolvedServer ?? (await resolveServer(input.serverId));
     const fetchedAt = new Date().toISOString();
     if (!server.token) {
       const view = await readConnections();
@@ -148,14 +147,9 @@ export function createHandlers() {
   ): Promise<RpcOutput<typeof bootstrapRpc>> => {
     // Resolve the actual server once and reuse it for both the coalescing key
     // and the bootstrap run, so an active-server switch cannot cross scopes.
-    let resolved: ResolvedServer;
-    try {
-      resolved = await resolveServer(input.serverId);
-    } catch {
-      // Do not coalesce under a fallback key: let bootstrapRun return the
-      // original resolution error for this exact call.
-      return bootstrapRun(input);
-    }
+    // Resolve once; a resolution error propagates as-is (no second lookup under
+    // a different active connection and no fallback-key coalescing).
+    const resolved = await resolveServer(input.serverId);
     const key = `${resolved.id}:${resolved.workspaceId ?? ""}`;
     const existing = bootstrapInflight.get(key);
     if (existing) return existing;
