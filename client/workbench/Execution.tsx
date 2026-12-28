@@ -326,12 +326,22 @@ export function useIssueInsights(
         const timeline = (result.timeline ?? []) as unknown as TimelineEntry[];
         const comments = (result.comments ?? []) as unknown as Comment[];
         const usage = (result.usage ?? null) as IssueUsage | null;
-        setData((prev) => ({
-          runs: failed.runs ? prev.runs : runs,
-          usage: failed.usage ? prev.usage : usage && Object.keys(usage).length > 0 ? usage : null,
-          timeline: failed.timeline ? prev.timeline : timeline,
-          comments: failed.comments ? prev.comments : comments,
-        }));
+        setData((prev) => {
+          const next = {
+            runs: failed.runs ? prev.runs : runs,
+            usage: failed.usage ? prev.usage : usage && Object.keys(usage).length > 0 ? usage : null,
+            timeline: failed.timeline ? prev.timeline : timeline,
+            comments: failed.comments ? prev.comments : comments,
+          };
+          const signature = (d: IssueInsights) =>
+            JSON.stringify([
+              d.runs,
+              d.timeline,
+              d.usage,
+              d.comments.map((c) => [c.id, c.updated_at, c.resolved_at, typeof c.content === "string" ? c.content.length : 0]),
+            ]);
+          return signature(prev) === signature(next) ? prev : next;
+        });
         setFailed({
           runs: failed.runs === true,
           usage: failed.usage === true,

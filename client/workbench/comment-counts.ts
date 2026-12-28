@@ -66,6 +66,16 @@ function chunk<T>(items: T[], size: number): T[][] {
 // are not refetched within the daemon TTL window.
 const countCache = new Map<string, { count: number; at: number }>();
 const COUNT_CACHE_TTL_MS = 4500;
+const COUNT_CACHE_MAX = 4000;
+const putCountCache = (key: string, count: number, at: number) => {
+  countCache.delete(key);
+  countCache.set(key, { count, at });
+  while (countCache.size > COUNT_CACHE_MAX) {
+    const oldest = countCache.keys().next().value;
+    if (oldest === undefined) break;
+    countCache.delete(oldest);
+  }
+};
 const countsInflight = new Map<string, Promise<Record<string, number>>>();
 const cacheKey = (serverId: string | undefined, workspaceId: string | undefined, issueId: string) =>
   `${serverId ?? ""}:${workspaceId ?? ""}:${issueId}`;
@@ -96,9 +106,14 @@ export function useCommentCounts(issueIds: string[], version: number | string): 
       const stale: string[] = [];
       const merged: Record<string, number> = {};
       for (const id of ids) {
-        const cached = countCache.get(cacheKey(serverId, workspaceId, id));
-        if (cached && now - cached.at < COUNT_CACHE_TTL_MS) merged[id] = cached.count;
-        else stale.push(id);
+        const ck = cacheKey(serverId, workspaceId, id);
+        const cached = countCache.get(ck);
+        if (cached && now - cached.at < COUNT_CACHE_TTL_MS) {
+          merged[id] = cached.count;
+          // refresh LRU order
+          countCache.delete(ck);
+          countCache.set(ck, cached);
+        } else stale.push(id);
       }
       try {
         for (const part of chunk(stale, 200)) {
@@ -118,7 +133,10 @@ export function useCommentCounts(issueIds: string[], version: number | string): 
           for (const id of part) {
             if (typeof got[id] === "number") {
               merged[id] = got[id];
-              countCache.set(cacheKey(serverId, workspaceId, id), { count: got[id], at: stamp });
+              putCountCache(cacheKey(serverId, workspaceId, id), got[id], stamp);
+            } else {
+              const fallback = countCache.get(cacheKey(serverId, workspaceId, id));
+              if (fallback) merged[id] = fallback.count;
             }
           }
         }
@@ -135,7 +153,6 @@ export function useCommentCounts(issueIds: string[], version: number | string): 
         inFlight = false;
       }
     };
-    void load();
     let timer: ReturnType<typeof setTimeout> | null = null;
     const offset = Math.floor(Math.random() * 600);
     const schedule = (delay: number) => {
@@ -145,7 +162,7 @@ export function useCommentCounts(issueIds: string[], version: number | string): 
         schedule(4000 + Math.floor(Math.random() * 400));
       }, delay);
     };
-    schedule(4000 + offset);
+    schedule(offset);
     return () => {
       alive = false;
       if (timer) clearTimeout(timer);

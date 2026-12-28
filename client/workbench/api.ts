@@ -19,6 +19,38 @@ export interface ApiResponse {
 
 export type ApiFn = (input: ApiRequestInput) => Promise<ApiResponse>;
 
+function sameJson(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  try {
+    return JSON.stringify(a) === JSON.stringify(b);
+  } catch {
+    return false;
+  }
+}
+
+function rowSignature(item: unknown): string {
+  if (item && typeof item === "object") {
+    const row = item as Record<string, unknown>;
+    if (typeof row.id === "string" || typeof row.id === "number") {
+      if ("updated_at" in row) {
+        return `${String(row.id)}|${String(row.updated_at ?? "")}|${String(row.status ?? "")}|${String(row.title ?? "")}|${String(row.priority ?? "")}|${JSON.stringify(row.labels ?? null)}`;
+      }
+      return JSON.stringify(row);
+    }
+  }
+  return JSON.stringify(item);
+}
+
+function sameRows<T>(a: T[], b: T[]): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] === b[i]) continue;
+    if (rowSignature(a[i]) !== rowSignature(b[i])) return false;
+  }
+  return true;
+}
+
 /** Pause background polling while the document/tab is hidden. */
 export function isDocumentHidden(): boolean {
   const doc = (globalThis as { document?: { visibilityState?: string } }).document;
@@ -117,7 +149,7 @@ export function useQuery<T = unknown>(
         setStatus(result.status || null);
         if (result.ok) {
           const next = selectRef.current ? selectRef.current(result.data) : (result.data as T);
-          setData(next);
+          setData((prev) => (prev !== null && sameJson(prev, next) ? prev : next));
           setError(null);
           setLastUpdated(Date.now());
         } else {
@@ -269,9 +301,13 @@ export function usePagedQuery<T = Record<string, unknown>>(
             setError(errorMsg);
           } else {
             const fresh = dedupeItemsById(collected);
-            itemsRef.current = fresh;
-            setRawItems(fresh);
-            setTotal(lastTotal ?? fresh.length);
+            const same = sameRows(itemsRef.current, fresh);
+            if (!same) {
+              itemsRef.current = fresh;
+              setRawItems(fresh);
+            }
+            const nextTotal = lastTotal ?? fresh.length;
+            setTotal((prev) => (prev === nextTotal ? prev : nextTotal));
             setError(null);
           }
         } else {
@@ -285,10 +321,13 @@ export function usePagedQuery<T = Record<string, unknown>>(
                 : {};
             const nextTotal = Number(envelope.total ?? NaN);
             const merged = mode === "more" ? dedupeItemsById([...itemsRef.current, ...list]) : dedupeItemsById(list);
-            itemsRef.current = merged;
-            setRawItems(merged);
+            const same = sameRows(itemsRef.current, merged);
+            if (!same) {
+              itemsRef.current = merged;
+              setRawItems(merged);
+            }
             const serverTotal = Number.isFinite(nextTotal) ? nextTotal : merged.length;
-            setTotal(serverTotal);
+            setTotal((prev) => (prev === serverTotal ? prev : serverTotal));
             setError(null);
             // 计数场景：服务端无 OR 过滤时自动扫完全部页，得到完整客户端过滤计数
             if (autoExhaust && merged.length < serverTotal) setTimeout(() => void runRef.current("more"), 0);
