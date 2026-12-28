@@ -301,12 +301,18 @@ function PanelData({
   }, [choice, projectsComplete, autoMatch.ambiguous, autoProject, cachedProject, projects]);
   useEffect(() => {
     // Only persist a new auto match after the whole project list is loaded
-    // (both pages and no error), so a later page/ambiguity cannot invalidate it.
-    if (choice === "auto" && projectsComplete && autoProject && !autoMatch.ambiguous) {
+    // (both pages and no error), and drop a previously cached choice when the
+    // complete list now makes the match ambiguous or the project is gone.
+    if (choice !== "auto" || !projectsComplete) return;
+    if (autoMatch.ambiguous || (cachedAutoId && !autoProject && !cachedProject)) {
+      if (autoProjectCache.delete(scopeKey)) persistAutoProjectCache();
+      return;
+    }
+    if (autoProject) {
       autoProjectCache.set(scopeKey, autoProject.id);
       persistAutoProjectCache();
     }
-  }, [choice, projectsComplete, autoProject, autoMatch.ambiguous, scopeKey]);
+  }, [choice, projectsComplete, autoProject, autoMatch.ambiguous, scopeKey, cachedAutoId, cachedProject]);
   const projectsLoading = !ctx.server?.tokenConfigured || projectsIncomplete;
   const explicitChoice = choice !== "auto" && choice !== "all";
   // While the project list is still loading or failed, an existing confirmed

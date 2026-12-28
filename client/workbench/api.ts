@@ -396,6 +396,13 @@ export function usePagedQuery<T = Record<string, unknown>>(
             setTotal((prev) => (prev === nextTotal ? prev : nextTotal));
             setError(null);
             setResultKey(key ?? null);
+            if (autoExhaust && lastFullPage && fresh.length < nextTotal) {
+              if (exhaustTimerRef.current) clearTimeout(exhaustTimerRef.current);
+              const startedTicket = ticket;
+              exhaustTimerRef.current = setTimeout(() => {
+                if (mounted.current && seq.current === startedTicket) void runRef.current("more");
+              }, 0);
+            }
           }
         } else {
           const result = await fetchPage(mode === "more" ? nextOffsetRef.current : 0, pageSize);
@@ -451,7 +458,7 @@ export function usePagedQuery<T = Record<string, unknown>>(
         }
       }
     },
-    [api, path, enabled, queryKey, pageSize, serverId, workspaceId, autoExhaust],
+    [api, path, enabled, queryKey, pageSize, serverId, workspaceId, autoExhaust, key],
   );
   runRef.current = run;
 
