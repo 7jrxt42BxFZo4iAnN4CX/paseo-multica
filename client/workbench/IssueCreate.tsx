@@ -718,17 +718,6 @@ export function CreateIssueModal({
                     ]}
                   />
                   <Text style={ui.s.tiny}>{t("PaseoPanel.61")}</Text>
-                  <View style={{ gap: 6 }}>
-                    <Text style={ui.s.label}>{t("PaseoPanel.84")}</Text>
-                    <HostTextInput
-                      value={paseoNote}
-                      onChangeText={setPaseoNote}
-                      multiline
-                      placeholder={t("PaseoPanel.85")}
-                      placeholderTextColor={ui.c.faint}
-                      style={[ui.s.input, ui.s.inputMulti, { minHeight: dk === 2 ? 42 : dk === 1 ? 56 : 70, paddingTop: dk ? 6 : 10 }]}
-                    />
-                  </View>
                 </View>
               ) : (
                 <>
@@ -771,6 +760,19 @@ export function CreateIssueModal({
                 placeholderTextColor={ui.c.faint}
                 style={[ui.s.input, ui.s.inputMulti, { minHeight: dk === 2 ? 70 : dk === 1 ? 100 : 150, paddingTop: dk ? 6 : 10 }]}
               />
+              {paseoMode ? (
+                <View style={{ gap: 6 }}>
+                  <Text style={ui.s.label}>{t("PaseoPanel.84")}</Text>
+                  <HostTextInput
+                    value={paseoNote}
+                    onChangeText={setPaseoNote}
+                    multiline
+                    placeholder={t("PaseoPanel.85")}
+                    placeholderTextColor={ui.c.faint}
+                    style={[ui.s.input, ui.s.inputMulti, { minHeight: dk === 2 ? 42 : dk === 1 ? 56 : 70, paddingTop: dk ? 6 : 10 }]}
+                  />
+                </View>
+              ) : null}
               {attachments.length > 0 ? (
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
                   {attachments.map((item) => (

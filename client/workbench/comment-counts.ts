@@ -90,8 +90,13 @@ export function useCommentCounts(issueIds: string[], version: number | string): 
   const workspaceId = ctx.workspaceId;
   const key = [...new Set(issueIds)].sort().join(",");
   const [counts, setCounts] = useState<Record<string, number>>({});
+  const scopeRef = useRef("");
+  const scopeSig = `${serverId ?? ""}:${workspaceId ?? ""}:${String(version)}`;
 
   useEffect(() => {
+    const scopeChanged = scopeRef.current !== scopeSig;
+    scopeRef.current = scopeSig;
+    if (scopeChanged) setCounts({});
     if (!key) {
       setCounts((prev) => (Object.keys(prev).length === 0 ? prev : {}));
       return;
@@ -169,7 +174,7 @@ export function useCommentCounts(issueIds: string[], version: number | string): 
       alive = false;
       if (timer) clearTimeout(timer);
     };
-  }, [key, version, serverId, workspaceId]);
+  }, [key, scopeSig, version, serverId, workspaceId]);
 
   return counts;
 }

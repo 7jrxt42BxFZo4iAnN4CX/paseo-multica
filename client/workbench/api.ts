@@ -197,7 +197,7 @@ export function useQuery<T = unknown>(
         setStatus(result.status || null);
         if (result.ok) {
           const next = selectRef.current ? selectRef.current(result.data) : (result.data as T);
-          const changed = dataRef.current === null || !sameJson(dataRef.current, next);
+          const changed = !hasLoadedRef.current || !sameJson(dataRef.current, next);
           if (changed) {
             dataRef.current = next;
             hasLoadedRef.current = true;
@@ -240,6 +240,7 @@ export function useQuery<T = unknown>(
       setData(null);
       setError(null);
       setStatus(null);
+      setLastUpdated(null);
       setRefreshing(false);
     }
     if (!path || !enabled) {
@@ -317,6 +318,7 @@ export function usePagedQuery<T = Record<string, unknown>>(
   const itemsRef = useRef(rawItems);
   itemsRef.current = rawItems;
   const nextOffsetRef = useRef(0);
+  const exhaustTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     mounted.current = true;
@@ -420,8 +422,10 @@ export function usePagedQuery<T = Record<string, unknown>>(
             setResultKey(key ?? null);
             // 计数场景：服务端无 OR 过滤时自动扫完全部页，得到完整客户端过滤计数
             if (autoExhaust && list.length > 0 && merged.length < serverTotal) {
-              setTimeout(() => {
-                if (mounted.current) void runRef.current("more");
+              if (exhaustTimerRef.current) clearTimeout(exhaustTimerRef.current);
+              const startedTicket = ticket;
+              exhaustTimerRef.current = setTimeout(() => {
+                if (mounted.current && seq.current === startedTicket) void runRef.current("more");
               }, 0);
             }
           } else {
@@ -467,6 +471,10 @@ export function usePagedQuery<T = Record<string, unknown>>(
     setRawItems([]);
     setTotal(0);
     setError(null);
+    if (exhaustTimerRef.current) {
+      clearTimeout(exhaustTimerRef.current);
+      exhaustTimerRef.current = null;
+    }
     let delayTimer: ReturnType<typeof setTimeout> | null = null;
     if (inFlight.current) {
       pendingReset.current = true;
