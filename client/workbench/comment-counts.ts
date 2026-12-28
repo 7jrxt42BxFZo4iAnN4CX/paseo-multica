@@ -126,7 +126,8 @@ export function useCommentCounts(issueIds: string[], version: number | string): 
               workspaceId: workspaceId || undefined,
             }).then((result) => ({ ...(result.counts ?? {}) }));
             countsInflight.set(requestKey, pending);
-            void pending.finally(() => countsInflight.delete(requestKey));
+            const cleanup = () => countsInflight.delete(requestKey);
+            void pending.then(cleanup, cleanup);
           }
           const got = await pending;
           const stamp = Date.now();
@@ -162,7 +163,8 @@ export function useCommentCounts(issueIds: string[], version: number | string): 
         schedule(4000 + Math.floor(Math.random() * 400));
       }, delay);
     };
-    schedule(offset);
+    // Let the board paint first; counts can fill in shortly after.
+    schedule(900 + offset);
     return () => {
       alive = false;
       if (timer) clearTimeout(timer);

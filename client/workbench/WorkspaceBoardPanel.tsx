@@ -23,6 +23,9 @@ import type { Project } from "./model";
  * project gets its own board automatically.
  */
 const PANEL_ID = "multica-board";
+// Remember the last successful auto-match per Paseo/Multica scope so reopening
+// or splitting the panel can render the board immediately while projects refresh.
+const autoProjectCache = new Map<string, string>();
 
 type ProjectChoice = "auto" | "all" | string;
 
@@ -248,19 +251,39 @@ function PanelData({
     "projects",
   );
   const projects = projectsQuery.items;
+  const scopeKey = `${workspaceId}:${ctx.server?.id ?? ""}:${ctx.workspaceId}`;
+  const cachedAutoId = autoProjectCache.get(scopeKey) ?? null;
   const autoMatch = useMemo(() => matchProject(projects, names), [projects, names]);
   const autoProject = autoMatch.project;
+  const cachedProject = cachedAutoId ? (projects.find((project) => project.id === cachedAutoId) ?? null) : null;
   const resolvedProject = useMemo(() => {
-    if (choice === "auto") return autoProject;
+    if (choice === "auto") return autoProject ?? (autoMatch.ambiguous ? null : cachedProject);
     if (choice === "all") return null;
     return projects.find((project) => project.id === choice) ?? null;
-  }, [choice, autoProject, projects]);
+  }, [choice, autoProject, autoMatch.ambiguous, cachedProject, projects]);
+  useEffect(() => {
+    if (choice === "auto" && autoProject) autoProjectCache.set(scopeKey, autoProject.id);
+  }, [choice, autoProject, scopeKey]);
   const projectsLoading = !ctx.server?.tokenConfigured || (projectsQuery.loading && projects.length === 0);
-  // Never render the unfiltered board while a non-"all" selection is loading,
-  // failed or unresolved (missing/ambiguous auto match): that would expose
-  // every workspace issue.
+  const explicitChoice = choice !== "auto" && choice !== "all";
+  // Explicit picks can start immediately (the id is the filter); auto uses the
+  // last cached match while projects refresh. Block only when the scope is truly
+  // unresolved so every workspace issue is never shown by accident.
+  const effectiveProjectId = explicitChoice
+    ? choice
+    : choice === "auto"
+      ? autoMatch.ambiguous
+        ? null
+        : (autoProject?.id ?? resolvedProject?.id ?? (projectsLoading ? cachedAutoId : null))
+      : null;
+  const explicitMissing = explicitChoice && !projectsLoading && !projectsQuery.error && !resolvedProject;
   const projectBlocked =
-    choice !== "all" && (projectsLoading || Boolean(projectsQuery.error) || !resolvedProject || autoMatch.ambiguous);
+    choice !== "all" &&
+    (Boolean(projectsQuery.error) ||
+      autoMatch.ambiguous ||
+      !effectiveProjectId ||
+      explicitMissing ||
+      (choice === "auto" && !projectsLoading && !effectiveProjectId));
 
   const creatingRef = useRef(creating);
   creatingRef.current = creating;
@@ -312,6 +335,7 @@ function PanelData({
       resolvedProject={resolvedProject}
       autoProject={autoProject}
       projectBlocked={projectBlocked}
+      projectOverrideId={effectiveProjectId}
       pickerOpen={pickerOpen}
       onPickerOpenChange={onPickerOpenChange}
       onChooseProject={onChooseProject}
@@ -337,6 +361,7 @@ function PanelScaffold({
   resolvedProject,
   autoProject,
   projectBlocked,
+  projectOverrideId,
   pickerOpen,
   onPickerOpenChange,
   onChooseProject,
@@ -358,6 +383,7 @@ function PanelScaffold({
   resolvedProject: Project | null;
   autoProject: Project | null;
   projectBlocked: boolean;
+  projectOverrideId: string | null;
   pickerOpen: boolean;
   onPickerOpenChange(open: boolean): void;
   onChooseProject(choice: ProjectChoice): void;
@@ -398,15 +424,13 @@ function PanelScaffold({
       ? allLabel
       : resolvedProject
         ? resolvedProject.title
-        : choice === "auto" && autoProject
-          ? autoProject.title
-          : choice === "auto"
-            ? projectsLoading
-              ? t("PaseoPanel.5")
-              : allLabel
-            : projectBlocked
-              ? t("PaseoPanel.103")
-              : allLabel;
+        : choice === "auto"
+          ? projectsLoading
+            ? t("PaseoPanel.5")
+            : allLabel
+          : projectsLoading
+            ? t("PaseoPanel.5")
+            : t("PaseoPanel.103");
 
   const projectMissing = choice === "auto" && !projectsLoading && !autoProject;
 
@@ -528,10 +552,10 @@ function PanelScaffold({
           />
         ) : (
           <IssuesPage
-            key={`${ctx.workspaceId}:${resolvedProject?.id ?? "all"}`}
+            key={`${ctx.workspaceId}:${projectOverrideId ?? "all"}`}
             hideProjectChip
             embedded
-            projectOverride={resolvedProject?.id ?? null}
+            projectOverride={projectOverrideId}
             projectControl={projectControl}
           />
         )}

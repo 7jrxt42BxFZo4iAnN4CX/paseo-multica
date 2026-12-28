@@ -338,22 +338,34 @@ export function useIssueInsights(
               d.runs,
               d.timeline,
               d.usage,
-              d.comments.map((c) => [c.id, c.updated_at, c.resolved_at, typeof c.content === "string" ? c.content.length : 0]),
+              d.comments.map((c) => [c.id, c.updated_at, c.resolved_at, c.content ?? null, c.actor_source ?? null]),
             ]);
           return signature(prev) === signature(next) ? prev : next;
         });
-        setFailed({
-          runs: failed.runs === true,
-          usage: failed.usage === true,
-          timeline: failed.timeline === true,
-          comments: failed.comments === true,
+        setFailed((prev) => {
+          const next = {
+            runs: failed.runs === true,
+            usage: failed.usage === true,
+            timeline: failed.timeline === true,
+            comments: failed.comments === true,
+          };
+          return prev.runs === next.runs &&
+            prev.usage === next.usage &&
+            prev.timeline === next.timeline &&
+            prev.comments === next.comments
+            ? prev
+            : next;
         });
         if (!failed.comments) setLoadedFor(issueId);
         setLoading(false);
       } catch {
         // 保留上一次数据，下一轮轮询自愈；退出 loading 避免永久转圈
         if (alive) {
-          setFailed({ runs: true, usage: true, timeline: true, comments: true });
+          setFailed((prev) =>
+            prev.runs && prev.usage && prev.timeline && prev.comments
+              ? prev
+              : { runs: true, usage: true, timeline: true, comments: true },
+          );
           setLoading(false);
         }
       } finally {

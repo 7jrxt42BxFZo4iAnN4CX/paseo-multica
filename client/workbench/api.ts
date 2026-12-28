@@ -31,10 +31,28 @@ function sameJson(a: unknown, b: unknown): boolean {
 function rowSignature(item: unknown): string {
   if (item && typeof item === "object") {
     const row = item as Record<string, unknown>;
+    if (typeof row.identifier === "string" && "status" in row && "updated_at" in row) {
+      // Issue cards/list rows: compare every visible field (not the description).
+      return JSON.stringify([
+        row.id,
+        row.identifier,
+        row.title,
+        row.status,
+        row.status_name,
+        row.status_category,
+        row.priority,
+        row.assignee_type,
+        row.assignee_id,
+        row.project_id,
+        row.parent_issue_id,
+        row.due_date,
+        row.start_date,
+        row.stage,
+        row.labels,
+        row.updated_at,
+      ]);
+    }
     if (typeof row.id === "string" || typeof row.id === "number") {
-      if ("updated_at" in row) {
-        return `${String(row.id)}|${String(row.updated_at ?? "")}|${String(row.status ?? "")}|${String(row.title ?? "")}|${String(row.priority ?? "")}|${JSON.stringify(row.labels ?? null)}`;
-      }
       return JSON.stringify(row);
     }
   }
@@ -117,6 +135,10 @@ export function useQuery<T = unknown>(
   const inFlight = useRef(false);
   const mounted = useRef(true);
   const manualRefresh = useRef(false);
+  const pendingReset = useRef(false);
+  const dataRef = useRef<T | null>(null);
+  const hasLoadedRef = useRef(false);
+  const runRef = useRef<(isManual: boolean, force?: boolean) => Promise<void>>(async () => undefined);
   const selectRef = useRef(select);
   selectRef.current = select;
 
@@ -128,14 +150,17 @@ export function useQuery<T = unknown>(
   }, []);
 
   const run = useCallback(
-    async (isManual: boolean) => {
+    async (isManual: boolean, force = false) => {
       if (!path || !enabled) return;
       // 慢接口（如运行中 messages 长轮询）时跳过本轮自动轮询，避免请求堆积堵死 RPC 通道
-      if (!isManual && inFlight.current) return;
+      if (inFlight.current) {
+        if (isManual || force) pendingReset.current = true;
+        return;
+      }
       inFlight.current = true;
       const ticket = ++seq.current;
       if (isManual) setRefreshing(true);
-      else setLoading(true);
+      else if (!hasLoadedRef.current) setLoading(true);
       try {
         const parsed = JSON.parse(queryKey) as QueryParams;
         const result = await api({
@@ -149,9 +174,14 @@ export function useQuery<T = unknown>(
         setStatus(result.status || null);
         if (result.ok) {
           const next = selectRef.current ? selectRef.current(result.data) : (result.data as T);
-          setData((prev) => (prev !== null && sameJson(prev, next) ? prev : next));
+          const changed = dataRef.current === null || !sameJson(dataRef.current, next);
+          if (changed) {
+            dataRef.current = next;
+            hasLoadedRef.current = true;
+            setData(next);
+            setLastUpdated(Date.now());
+          }
           setError(null);
-          setLastUpdated(Date.now());
         } else {
           setError(result.error ?? t("api.1", { a: result.status }));
         }
@@ -160,7 +190,11 @@ export function useQuery<T = unknown>(
         setError(cause instanceof Error ? cause.message : String(cause));
       } finally {
         inFlight.current = false;
-        if (mounted.current && ticket === seq.current) {
+        if (pendingReset.current) {
+          pendingReset.current = false;
+          if (mounted.current) void runRef.current(manualRefresh.current, true);
+          manualRefresh.current = false;
+        } else if (mounted.current && ticket === seq.current) {
           setLoading(false);
           setRefreshing(false);
         }
@@ -168,15 +202,18 @@ export function useQuery<T = unknown>(
     },
     [api, path, enabled, queryKey, serverId, workspaceId],
   );
+  runRef.current = run;
 
   useEffect(() => {
     if (!path || !enabled) {
       setLoading(false);
       return;
     }
-    void run(manualRefresh.current);
+    // Invalidate any older in-flight response immediately; the latest run
+    // closure is started (or queued) for the new key/scope.
+    seq.current++;
+    void run(manualRefresh.current, true);
     manualRefresh.current = false;
-     
   }, [run, key]);
 
   useEffect(() => {
@@ -200,7 +237,7 @@ export function useQuery<T = unknown>(
 
   const refresh = useCallback(() => {
     manualRefresh.current = true;
-    void run(true);
+    void run(true, true);
   }, [run]);
 
   return { data, error, status, loading, refreshing, lastUpdated, refresh, setData };
@@ -221,11 +258,11 @@ export interface PagedResult<T> {
 export function usePagedQuery<T = Record<string, unknown>>(
   api: ApiFn,
   path: string | null,
-  options: { query?: QueryParams; pageSize?: number; enabled?: boolean; serverId?: string; workspaceId?: string; filter?: (item: T) => boolean; autoExhaust?: boolean; pollMs?: number } = {},
+  options: { query?: QueryParams; pageSize?: number; enabled?: boolean; serverId?: string; workspaceId?: string; filter?: (item: T) => boolean; autoExhaust?: boolean; pollMs?: number; initialDelayMs?: number } = {},
   key?: string,
   ...listKeys: string[]
 ): PagedResult<T> {
-  const { query, pageSize = 30, enabled = true, serverId, workspaceId, filter, autoExhaust, pollMs } = options;
+  const { query, pageSize = 30, enabled = true, serverId, workspaceId, filter, autoExhaust, pollMs, initialDelayMs = 0 } = options;
   const queryKey = JSON.stringify(query ?? {});
   const keysKey = listKeys.join("|");
   const keysRef = useRef(listKeys);
@@ -241,6 +278,7 @@ export function usePagedQuery<T = Record<string, unknown>>(
   const mounted = useRef(true);
   const itemsRef = useRef(rawItems);
   itemsRef.current = rawItems;
+  const nextOffsetRef = useRef(0);
 
   useEffect(() => {
     mounted.current = true;
@@ -272,14 +310,15 @@ export function usePagedQuery<T = Record<string, unknown>>(
         if (mode === "poll") {
           // Re-fetch the whole loaded range page by page so moved/deleted rows
           // disappear and the next loadMore offset stays server-aligned.
-          const loadedCount = Math.max(itemsRef.current.length, pageSize);
-          const offsets: number[] = [];
-          for (let offset = 0; offset < loadedCount; offset += pageSize) offsets.push(offset);
-          if (offsets.length === 0) offsets.push(0);
+          const previous = itemsRef.current;
+          const prevIds = new Set(previous.map(itemIdOf).filter((id): id is string => Boolean(id)));
           const collected: T[] = [];
           let lastTotal: number | null = null;
+          let lastFullPage = false;
           let errorMsg: string | null = null;
-          for (const offset of offsets) {
+          let offset = 0;
+          let extraPages = 0;
+          for (;;) {
             const result = await fetchPage(offset, pageSize);
             if (!mounted.current || ticket !== seq.current) return;
             if (!result.ok) {
@@ -294,24 +333,32 @@ export function usePagedQuery<T = Record<string, unknown>>(
             const nextTotal = Number(envelope.total ?? NaN);
             if (Number.isFinite(nextTotal)) lastTotal = nextTotal;
             collected.push(...list);
-            if (list.length < pageSize) break;
+            lastFullPage = list.length >= pageSize;
+            if (list.length === 0) break;
             if (lastTotal !== null && offset + list.length >= lastTotal) break;
+            const seenIds = new Set(collected.map(itemIdOf).filter((id): id is string => Boolean(id)));
+            const allPrevFound = prevIds.size === 0 || [...prevIds].every((id) => seenIds.has(id));
+            const needTail = collected.length < previous.length || (!allPrevFound && extraPages < 2);
+            if (list.length < pageSize || !needTail) break;
+            if (!allPrevFound && collected.length >= previous.length) extraPages++;
+            offset += pageSize;
           }
           if (errorMsg) {
             setError(errorMsg);
           } else {
             const fresh = dedupeItemsById(collected);
+            nextOffsetRef.current = fresh.length;
             const same = sameRows(itemsRef.current, fresh);
             if (!same) {
               itemsRef.current = fresh;
               setRawItems(fresh);
             }
-            const nextTotal = lastTotal ?? fresh.length;
+            const nextTotal = lastTotal ?? fresh.length + (lastFullPage ? 1 : 0);
             setTotal((prev) => (prev === nextTotal ? prev : nextTotal));
             setError(null);
           }
         } else {
-          const result = await fetchPage(mode === "more" ? itemsRef.current.length : 0, pageSize);
+          const result = await fetchPage(mode === "more" ? nextOffsetRef.current : 0, pageSize);
           if (!mounted.current || ticket !== seq.current) return;
           if (result.ok) {
             const list = asList<T>(result.data, ...keysRef.current);
@@ -321,16 +368,23 @@ export function usePagedQuery<T = Record<string, unknown>>(
                 : {};
             const nextTotal = Number(envelope.total ?? NaN);
             const merged = mode === "more" ? dedupeItemsById([...itemsRef.current, ...list]) : dedupeItemsById(list);
+            nextOffsetRef.current = mode === "more" ? nextOffsetRef.current + list.length : list.length;
             const same = sameRows(itemsRef.current, merged);
             if (!same) {
               itemsRef.current = merged;
               setRawItems(merged);
             }
-            const serverTotal = Number.isFinite(nextTotal) ? nextTotal : merged.length;
+            const serverTotal = Number.isFinite(nextTotal)
+              ? nextTotal
+              : merged.length + (list.length >= pageSize ? 1 : 0);
             setTotal((prev) => (prev === serverTotal ? prev : serverTotal));
             setError(null);
             // 计数场景：服务端无 OR 过滤时自动扫完全部页，得到完整客户端过滤计数
-            if (autoExhaust && merged.length < serverTotal) setTimeout(() => void runRef.current("more"), 0);
+            if (autoExhaust && merged.length < serverTotal) {
+              setTimeout(() => {
+                if (mounted.current) void runRef.current("more");
+              }, 0);
+            }
           } else {
             setError(result.error ?? t("api.1", { a: result.status }));
           }
@@ -357,6 +411,7 @@ export function usePagedQuery<T = Record<string, unknown>>(
   useEffect(() => {
     seq.current++;
     pendingReset.current = false;
+    nextOffsetRef.current = 0;
     if (!path || !enabled) {
       setLoading(false);
       return;
@@ -364,14 +419,20 @@ export function usePagedQuery<T = Record<string, unknown>>(
     setRawItems([]);
     setTotal(0);
     setError(null);
+    let delayTimer: ReturnType<typeof setTimeout> | null = null;
     if (inFlight.current) {
       pendingReset.current = true;
       setLoading(true);
+    } else if (initialDelayMs > 0) {
+      setLoading(true);
+      delayTimer = setTimeout(() => void run("reset"), initialDelayMs);
     } else {
       void run("reset");
     }
-     
-  }, [run, key, keysKey]);
+    return () => {
+      if (delayTimer) clearTimeout(delayTimer);
+    };
+  }, [run, key, keysKey, initialDelayMs]);
 
   useEffect(() => {
     if (!pollMs || !path || !enabled) return;

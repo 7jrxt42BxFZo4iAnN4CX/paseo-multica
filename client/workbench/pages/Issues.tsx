@@ -522,10 +522,11 @@ export function IssuesPage({
             padding: dense === 2 ? 6 : dense === 1 ? 8 : compact || narrow ? 12 : 16,
           }}
         >
-          {visibleColumns.map((column) => (
+          {visibleColumns.map((column, index) => (
             <BoardColumn
               key={column.key}
               ui={ui}
+              index={index}
               column={column}
               statuses={statuses}
               query={request}
@@ -888,6 +889,7 @@ function IssueCard({
 
 function BoardColumn({
   ui,
+  index,
   column,
   statuses,
   query,
@@ -905,6 +907,7 @@ function BoardColumn({
   drag,
 }: {
   ui: Ui;
+  index: number;
   column: BoardColumnDef;
   statuses: IssueStatusEntry[];
   query: Record<string, string | number>;
@@ -930,9 +933,10 @@ function BoardColumn({
       query: column.exact
         ? { ...query, status: column.status }
         : { ...query, status_category: column.bucket },
-      pageSize: 100,
+      pageSize: 30,
       filter: mineFilter,
       pollMs: 4000,
+      initialDelayMs: Math.min(index, 8) * 65,
     },
     `${listKey}:col:${column.key}`,
     "issues",

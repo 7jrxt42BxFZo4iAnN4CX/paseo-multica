@@ -92,7 +92,7 @@ export function createHandlers() {
     return connectionTestOutput.parse(result);
   };
 
-  const bootstrap = async (
+  const bootstrapRun = async (
     input: RpcInput<typeof bootstrapRpc>,
   ): Promise<RpcOutput<typeof bootstrapRpc>> => {
     const server = await resolveServer(input.serverId);
@@ -141,12 +141,36 @@ export function createHandlers() {
     };
   };
 
+  const bootstrapInflight = new Map<string, Promise<RpcOutput<typeof bootstrapRpc>>>();
+  const bootstrap = (
+    input: RpcInput<typeof bootstrapRpc>,
+  ): Promise<RpcOutput<typeof bootstrapRpc>> => {
+    const key = input.serverId ?? "active";
+    const existing = bootstrapInflight.get(key);
+    if (existing) return existing;
+    const task = bootstrapRun(input);
+    bootstrapInflight.set(key, task);
+    const cleanup = () => bootstrapInflight.delete(key);
+    void task.then(cleanup, cleanup);
+    return task;
+  };
+
+  const requestInflight = new Map<string, Promise<RpcOutput<typeof apiRequestRpc>>>();
   const request = async (
     input: RpcInput<typeof apiRequestRpc>,
   ): Promise<RpcOutput<typeof apiRequestRpc>> => {
     const server = await resolveServer(input.serverId);
     const workspaceId = input.workspaceId === undefined ? server.workspaceId : input.workspaceId;
-    return requestMultica({
+    const method = input.method.toUpperCase();
+    const key =
+      method === "GET"
+        ? `${server.id}:${workspaceId ?? ""}:${input.path}:${JSON.stringify(input.query ?? {})}`
+        : "";
+    if (key) {
+      const existing = requestInflight.get(key);
+      if (existing) return existing;
+    }
+    const task = requestMultica({
       server,
       method: input.method,
       path: input.path,
@@ -155,6 +179,12 @@ export function createHandlers() {
       workspaceId,
       allowInternal: server.allowInternal,
     });
+    if (key) {
+      requestInflight.set(key, task);
+      const cleanup = () => requestInflight.delete(key);
+      void task.then(cleanup, cleanup);
+    }
+    return task;
   };
 
   const uploadAttachment = async (
