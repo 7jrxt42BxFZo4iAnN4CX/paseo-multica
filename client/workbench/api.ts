@@ -78,6 +78,16 @@ export function isDocumentHidden(): boolean {
 export type QueryParams = Record<string, string | number | boolean | undefined | null>;
 
 const apiGetInflight = new Map<string, Promise<ApiResponse>>();
+const apiIds = new WeakMap<object, number>();
+let nextApiId = 0;
+function apiIdOf(api: ApiFn): number {
+  let id = apiIds.get(api as unknown as object);
+  if (id === undefined) {
+    id = ++nextApiId;
+    apiIds.set(api as unknown as object, id);
+  }
+  return id;
+}
 
 export function useApi(): ApiFn {
   const rpc = useRpc(apiRequestRpc) as unknown as ApiFn;
@@ -171,6 +181,10 @@ export function useQuery<T = unknown>(
   const scopeSig = `${path ?? ""}|${queryKey}|${serverId ?? ""}|${workspaceId ?? ""}|${enabled}`;
   const scopeRef = useRef(scopeSig);
   const apiScopeRef = useRef(api);
+  const scopeToken = `${scopeSig}|${apiIdOf(api)}`;
+  const [resultScope, setResultScope] = useState<string | null>(null);
+  const liveScopeRef = useRef(scopeToken);
+  liveScopeRef.current = scopeToken;
 
   const run = useCallback(
     async (isManual: boolean, force = false) => {
@@ -182,6 +196,7 @@ export function useQuery<T = unknown>(
       }
       inFlight.current = true;
       const ticket = ++seq.current;
+      const ticketScope = scopeToken;
       if (isManual) setRefreshing(true);
       else if (!hasLoadedRef.current) setLoading(true);
       try {
@@ -204,13 +219,22 @@ export function useQuery<T = unknown>(
             setData(next);
             setLastUpdated(Date.now());
           }
-          setError(null);
+          if (liveScopeRef.current === ticketScope) {
+            setResultScope(ticketScope);
+            setError(null);
+          }
         } else {
-          setError(result.error ?? t("api.1", { a: result.status }));
+          if (liveScopeRef.current === ticketScope) {
+            setResultScope(ticketScope);
+            setError(result.error ?? t("api.1", { a: result.status }));
+          }
         }
       } catch (cause) {
         if (!mounted.current || ticket !== seq.current) return;
-        setError(cause instanceof Error ? cause.message : String(cause));
+        if (liveScopeRef.current === ticketScope) {
+          setResultScope(ticketScope);
+          setError(cause instanceof Error ? cause.message : String(cause));
+        }
       } finally {
         inFlight.current = false;
         if (pendingReset.current) {
@@ -223,7 +247,7 @@ export function useQuery<T = unknown>(
         }
       }
     },
-    [api, path, enabled, queryKey, serverId, workspaceId],
+    [api, path, enabled, queryKey, serverId, workspaceId, scopeToken],
   );
   runRef.current = run;
 
@@ -277,7 +301,17 @@ export function useQuery<T = unknown>(
     void run(true, true);
   }, [run]);
 
-  return { data, error, status, loading, refreshing, lastUpdated, refresh, setData };
+  const scopeValid = resultScope === scopeToken;
+  return {
+    data: scopeValid ? data : null,
+    error: scopeValid ? error : null,
+    status: scopeValid ? status : null,
+    loading: scopeValid ? loading : Boolean(path) && enabled,
+    refreshing: scopeValid ? refreshing : false,
+    lastUpdated: scopeValid ? lastUpdated : null,
+    refresh,
+    setData,
+  };
 }
 
 export interface PagedResult<T> {
@@ -307,6 +341,7 @@ export function usePagedQuery<T = Record<string, unknown>>(
   keysRef.current = listKeys;
   const [rawItems, setRawItems] = useState<T[]>([]);
   const [resultKey, setResultKey] = useState<string | null>(null);
+  const [resultScope, setResultScope] = useState<string | null>(null);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(Boolean(path) && enabled);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -318,6 +353,9 @@ export function usePagedQuery<T = Record<string, unknown>>(
   const itemsRef = useRef(rawItems);
   itemsRef.current = rawItems;
   const nextOffsetRef = useRef(0);
+  const pagedScopeToken = `${path ?? ""}|${queryKey}|${serverId ?? ""}|${workspaceId ?? ""}|${enabled}|${apiIdOf(api)}`;
+  const pagedScopeLiveRef = useRef(pagedScopeToken);
+  pagedScopeLiveRef.current = pagedScopeToken;
   const exhaustTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -335,6 +373,7 @@ export function usePagedQuery<T = Record<string, unknown>>(
       if (!path || !enabled || inFlight.current) return;
       inFlight.current = true;
       const ticket = ++seq.current;
+      const ticketScope = pagedScopeToken;
       if (mode === "reset") setLoading(true);
       else if (mode === "more") setLoadingMore(true);
       try {
@@ -356,6 +395,7 @@ export function usePagedQuery<T = Record<string, unknown>>(
           // loadMore will fetch; deleted/moved rows disappear without reading
           // the whole collection.
           const targetPages = Math.max(1, Math.ceil(previous.length / pageSize));
+          const prevIds = new Set(previous.map(itemIdOf).filter((id): id is string => Boolean(id)));
           const collected: T[] = [];
           let lastTotal: number | null = null;
           let lastFullPage = false;
@@ -384,8 +424,29 @@ export function usePagedQuery<T = Record<string, unknown>>(
           if (errorMsg) {
             setError(errorMsg);
             setResultKey(key ?? null);
+            if (pagedScopeLiveRef.current === ticketScope) setResultScope(ticketScope);
           } else {
-            const fresh = dedupeItemsById(collected);
+            let fresh = dedupeItemsById(collected);
+            // If new rows pushed the head, recover previously loaded rows that
+            // fell just past the loaded page boundary with one bounded extra page.
+            const headChanged =
+              previous.length > 0 &&
+              collected.length > 0 &&
+              itemIdOf(previous[0]) !== itemIdOf(collected[0]);
+            if (headChanged && lastFullPage && (lastTotal === null || collected.length < lastTotal)) {
+              const extra = await fetchPage(collected.length, pageSize);
+              if (!mounted.current || ticket !== seq.current) return;
+              if (extra.ok) {
+                const extraList = asList<T>(extra.data, ...keysRef.current);
+                const headIds = new Set(fresh.map(itemIdOf).filter((id): id is string => Boolean(id)));
+                const recovered = extraList.filter((item) => {
+                  const id = itemIdOf(item);
+                  if (id === null) return false;
+                  return prevIds.has(id) && !headIds.has(id);
+                });
+                if (recovered.length > 0) fresh = dedupeItemsById([...fresh, ...recovered]);
+              }
+            }
             nextOffsetRef.current = collected.length;
             const same = sameRows(itemsRef.current, fresh);
             if (!same) {
@@ -396,6 +457,7 @@ export function usePagedQuery<T = Record<string, unknown>>(
             setTotal((prev) => (prev === nextTotal ? prev : nextTotal));
             setError(null);
             setResultKey(key ?? null);
+            if (pagedScopeLiveRef.current === ticketScope) setResultScope(ticketScope);
             if (autoExhaust && lastFullPage && fresh.length < nextTotal) {
               if (exhaustTimerRef.current) clearTimeout(exhaustTimerRef.current);
               const startedTicket = ticket;
@@ -427,6 +489,7 @@ export function usePagedQuery<T = Record<string, unknown>>(
             setTotal((prev) => (prev === serverTotal ? prev : serverTotal));
             setError(null);
             setResultKey(key ?? null);
+            if (pagedScopeLiveRef.current === ticketScope) setResultScope(ticketScope);
             // 计数场景：服务端无 OR 过滤时自动扫完全部页，得到完整客户端过滤计数
             if (autoExhaust && list.length > 0 && merged.length < serverTotal) {
               if (exhaustTimerRef.current) clearTimeout(exhaustTimerRef.current);
@@ -438,6 +501,7 @@ export function usePagedQuery<T = Record<string, unknown>>(
           } else {
             setError(result.error ?? t("api.1", { a: result.status }));
             setResultKey(key ?? null);
+            if (pagedScopeLiveRef.current === ticketScope) setResultScope(ticketScope);
           }
         }
       } catch (cause) {
@@ -458,7 +522,7 @@ export function usePagedQuery<T = Record<string, unknown>>(
         }
       }
     },
-    [api, path, enabled, queryKey, pageSize, serverId, workspaceId, autoExhaust, key],
+    [api, path, enabled, queryKey, pageSize, serverId, workspaceId, autoExhaust, key, pagedScopeToken],
   );
   runRef.current = run;
 
@@ -518,8 +582,10 @@ export function usePagedQuery<T = Record<string, unknown>>(
 
   // 服务端不支持的过滤（如「我的工作」= 我 + 我拥有的智能体）在客户端对已扫描页过滤；
   // hasMore 仍按服务端总量推进，保证瀑布流继续扫描后续页
-  const items = filter ? rawItems.filter(filter) : rawItems;
-  const hasMore = rawItems.length < total;
+  const scopeValid = resultScope === pagedScopeToken;
+  const visibleRaw = scopeValid ? rawItems : [];
+  const items = filter ? visibleRaw.filter(filter) : visibleRaw;
+  const hasMore = scopeValid && rawItems.length < total;
   const loadMore = useCallback(() => {
     if (hasMore) void run("more");
   }, [hasMore, run]);
@@ -532,7 +598,17 @@ export function usePagedQuery<T = Record<string, unknown>>(
     }
   }, [run]);
 
-  return { items, resultKey, total: filter ? items.length : total, loading, loadingMore, error, hasMore, loadMore, refresh };
+  return {
+    items,
+    resultKey,
+    total: scopeValid ? (filter ? items.length : total) : 0,
+    loading: scopeValid ? loading : Boolean(path) && enabled,
+    loadingMore: scopeValid ? loadingMore : false,
+    error: scopeValid ? error : null,
+    hasMore,
+    loadMore,
+    refresh,
+  };
 }
 
 export interface RuntimeModel {

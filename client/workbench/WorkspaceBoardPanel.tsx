@@ -57,16 +57,20 @@ const persistAutoProjectCache = () => {
 
 type ProjectChoice = "auto" | "all" | string;
 
-function readChoice(state: unknown): ProjectChoice {
+function readChoice(state: unknown, scopeKey?: string): ProjectChoice {
   if (state && typeof state === "object") {
-    const project = (state as { project?: unknown }).project;
-    if (typeof project === "string" && project.length > 0) return project;
+    const record = state as { project?: unknown; scope?: unknown };
+    const project = record.project;
+    if (typeof project === "string" && project.length > 0) {
+      if (scopeKey === undefined) return project;
+      return record.scope === scopeKey ? project : "auto";
+    }
   }
   return "auto";
 }
 
-function writeChoice(project: ProjectChoice): { project: string } {
-  return { project };
+function writeChoice(project: ProjectChoice, scopeKey: string): { project: string; scope: string } {
+  return { project, scope: scopeKey };
 }
 
 function normalizeName(value: string | null | undefined): string {
@@ -157,12 +161,11 @@ export function MulticaBoardPanel(props: PluginWorkspacePanelProps) {
   const chooseProject = useCallback(
     (next: ProjectChoice) => {
       setChoice(next);
-      tab.setState(writeChoice(next));
       setPickerOpen(false);
       setPage("issues");
       setIssueId(null);
     },
-    [tab],
+    [],
   );
 
   const workspaceProjectName = useMemo(() => {
@@ -208,6 +211,7 @@ export function MulticaBoardPanel(props: PluginWorkspacePanelProps) {
         theme={theme}
         compact={layout.compact}
         workspaceId={workspaceId}
+        tab={tab}
         names={names}
         page={page}
         issueId={issueId}
@@ -233,11 +237,12 @@ function PanelData({
   theme,
   compact,
   workspaceId,
+  tab,
   names,
   page,
   issueId,
   notice,
-  choice,
+  choice: initialChoice,
   pickerOpen,
   creating,
   workspaceProjectName,
@@ -250,6 +255,7 @@ function PanelData({
   theme: PluginWorkspacePanelProps["theme"];
   compact: boolean;
   workspaceId: string;
+  tab: PluginWorkspacePanelProps["tab"];
   names: string[];
   page: "issues" | "issue";
   issueId: string | null;
@@ -284,6 +290,23 @@ function PanelData({
   const projectsError = projectsCurrent ? projectsQuery.error : null;
   ensureAutoProjectCache();
   const scopeKey = `${workspaceId}:${ctx.server?.id ?? ""}:${ctx.workspaceId}`;
+  const [localChoice, setLocalChoice] = useState<{ scope: string; value: ProjectChoice }>(() => ({
+    scope: scopeKey,
+    value: readChoice(tab.state, scopeKey),
+  }));
+  useEffect(() => {
+    if (localChoice.scope === scopeKey) return;
+    setLocalChoice({ scope: scopeKey, value: readChoice(tab.state, scopeKey) });
+  }, [scopeKey, tab.state, localChoice.scope]);
+  const choice = localChoice.scope === scopeKey ? localChoice.value : readChoice(tab.state, scopeKey);
+  const chooseScoped = useCallback(
+    (next: ProjectChoice) => {
+      setLocalChoice({ scope: scopeKey, value: next });
+      tab.setState(writeChoice(next, scopeKey));
+      onChooseProject(next);
+    },
+    [scopeKey, tab, onChooseProject],
+  );
   const cachedAutoId = autoProjectCache.get(scopeKey) ?? null;
   const projectsIncomplete =
     !projectsCurrent || projectsQuery.loading || projectsQuery.loadingMore || projectsQuery.hasMore;
@@ -356,7 +379,7 @@ function PanelData({
           : null;
       const id = typeof created?.id === "string" ? created.id : "";
       projectsQuery.refresh();
-      if (id && workspaceIdRef.current === originWorkspace) onChooseProject(id);
+      if (id && workspaceIdRef.current === originWorkspace) chooseScoped(id);
     } catch (cause) {
       if (workspaceIdRef.current === originWorkspace) {
         onNotice(cause instanceof Error ? cause.message : String(cause));
@@ -364,7 +387,7 @@ function PanelData({
     } finally {
       onCreating(false);
     }
-  }, [ctx, onChooseProject, onCreating, onNotice, projectsQuery, workspaceId, workspaceProjectName]);
+  }, [ctx, chooseScoped, onCreating, onNotice, projectsQuery, workspaceId, workspaceProjectName]);
 
   return (
     <PanelScaffold
@@ -383,7 +406,7 @@ function PanelData({
       projectOverrideId={effectiveProjectId}
       pickerOpen={pickerOpen}
       onPickerOpenChange={onPickerOpenChange}
-      onChooseProject={onChooseProject}
+      onChooseProject={chooseScoped}
       onRefreshProjects={() => projectsQuery.refresh()}
       workspaceProjectName={workspaceProjectName}
       creating={creating}
